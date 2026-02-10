@@ -1,35 +1,2160 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <title>Contentful Authentifizierung</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f3f4f6; text-align: center; }
-        .container { padding: 2rem; background-color: white; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h1 { color: #1a202c; }
-        p { color: #4a5568; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Authentifizierung erfolgreich!</h1>
-        <p>Sie können diesen Tab nun schließen und zum Kopier-Tool zurückkehren.</p>
-    </div>
-       <script>
-        // Dieser Code wird ausgeführt, sobald Contentful hierher weiterleitet
-        if (window.location.hash.includes('access_token')) {
-            const hash = window.location.hash.substring(1);
-            const params = new URLSearchParams(hash);
-            const accessToken = params.get('access_token');
 
-            if (accessToken && window.opener) {
-                // Sende den Token als Nachricht an das Fenster, das dieses Popup geöffnet hat.
-                window.opener.postMessage({
-                    type: 'contentful-token',
-                    token: accessToken
-                }, '*'); // In einer echten Anwendung würdest du hier die genaue Herkunfts-URL angeben.
-            }
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contentful Kopier-Tool</title>
+	<link rel="icon" href="https://images.ctfassets.net/m7eu9zywvtpm/7CB6zclybkWkpCINzwMmVh/5722a5300cb6c1b932d40518f89f1c3d/copy.png" type="image/png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --app-bg: #f0f2f5;
+      --card-bg: #ffffff;
+      --text-color: #212529;
+      --text-muted-color: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-color-rgb: 13, 110, 253;
+      --bs-body-font-family: 'Inter', sans-serif;
+      --log-info-bg: #cfe2ff; --log-info-text: #052c65; --log-info-border: #9ec5fe;
+      --log-success-bg: #d1e7dd; --log-success-text: #0a3622; --log-success-border: #a3cfbb;
+      --log-warning-bg: #fff3cd; --log-warning-text: #664d03; --log-warning-border: #ffe69c;
+      --log-error-bg: #f8d7da; --log-error-text: #58151c; --log-error-border: #f1aeb5;
+      --log-action-bg: #dbeafe; --log-action-text: #1e40af; --log-action-border: #a5b4fc;
+      --log-process-bg: #e9d5ff; --log-process-text: #581c87; --log-process-border: #c084fc;
+    }
+    [data-bs-theme="dark"] {
+      --app-bg: #121212;
+      --card-bg: #1e1e1e;
+      --text-color: #e3e3e3;
+      --text-muted-color: #adb5bd;
+      --border-color: #444;
+      --bs-body-color: var(--text-color);
+      --bs-body-bg: var(--app-bg);
+      --bs-tertiary-bg: #2a2a2a;
+      --log-info-bg: #031633; --log-info-text: #9ec5fe; --log-info-border: #0d6efd;
+      --log-success-bg: #051b11; --log-success-text: #a3cfbb; --log-success-border: #198754;
+      --log-warning-bg: #332701; --log-warning-text: #ffe69c; --log-warning-border: #ffc107;
+      --log-error-bg: #2c0b0e; --log-error-text: #f1aeb5; --log-error-border: #dc3545;
+      --log-action-bg: #0c1d58; --log-action-text: #a5b4fc; --log-action-border: #3b82f6;
+      --log-process-bg: #2d0e43; --log-process-text: #c084fc; --log-process-border: #a855f7;
+    }
+    body {
+      background-color: var(--app-bg);
+      color: var(--text-color);
+    }
+    .main-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 1rem;
+      box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,0.07);
+      overflow: hidden;
+    }
+    .container { max-width: 1200px; }
+    .tool-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      color: var(--text-color);
+    }
+    .tool-header img { width: 50px; height: 50px; }
+    .tool-header h1 { margin: 0; }
+    .accordion { --bs-accordion-border-color: var(--border-color); --bs-accordion-bg: var(--card-bg); --bs-accordion-color: var(--text-color); }
+    .accordion-item { border-left: 0; border-right: 0; }
+    .accordion-item:first-of-type { border-top: 0; }
+    .accordion-item:last-of-type { border-bottom: 0; }
+    .accordion-button { font-weight: 600; font-size: 1.1rem; }
+    .accordion-button:not(.collapsed) { color: var(--accent-color); background-color: rgba(var(--accent-color-rgb), 0.05); }
+    .accordion-button:focus { box-shadow: 0 0 0 0.25rem rgba(var(--accent-color-rgb), 0.25); }
+    .accordion-button.disabled { color: var(--text-muted-color); background-color: transparent; }
+    .step-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: var(--border-color);
+      color: var(--text-muted-color);
+      margin-right: 0.75rem;
+      font-size: 0.8em;
+      font-weight: 700;
+      transition: all 0.2s ease-in-out;
+    }
+    .accordion-button:not(.disabled) .step-icon { background-color: var(--accent-color); color: white; }
+    .status-icon {
+      margin-left: auto;
+      font-size: 1.2rem;
+      width: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .status-icon .icon-complete { color: #198754; }
+    .status-icon .icon-locked { color: var(--text-muted-color); }
+    #logOutputContainer {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 1rem;
+      box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,0.07);
+    }
+    #logOutput {
+      background-color: var(--app-bg);
+      border: 1px solid var(--border-color);
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    }
+    .log-entry {
+      padding: 0.25rem 0.75rem; margin-bottom: 0.25rem; border-radius: 0.25rem;
+      font-size: 0.875em; word-break: break-all;
+      background-color: var(--log-info-bg);
+      color: var(--log-info-text);
+      border: 1px solid var(--log-info-border);
+    }
+    .log-success { background-color: var(--log-success-bg); color: var(--log-success-text); border-color: var(--log-success-border); }
+    .log-warning { background-color: var(--log-warning-bg); color: var(--log-warning-text); border-color: var(--log-warning-border); }
+    .log-error { background-color: var(--log-error-bg); color: var(--log-error-text); border-color: var(--log-error-border); }
+    .log-action { background-color: var(--log-action-bg); color: var(--log-action-text); border-color: var(--log-action-border); }
+    .log-process { background-color: var(--log-process-bg); color: var(--log-process-text); border-color: var(--log-process-border); }
+    #searchResultsContainer, #targetSearchResultsContainer {
+      max-height: 300px; overflow-y: auto;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem; border-radius: 0.5rem;
+      background-color: var(--app-bg);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); /* Leichter Schatten zum Abheben */
+    }
+    .list-group-item { background-color: var(--card-bg); border-color: var(--border-color); }
+    .search-result-item {
+      transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out;
+      border-bottom: 1px solid var(--border-color) !important;
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+    }
+    .search-result-item:last-child { border-bottom: none !important; }
+    .list-group-item-action:hover {
+      background-color: rgba(var(--accent-color-rgb), 0.05);
+      transform: translateX(4px);
+    }
+    li.search-result-item.added {
+      background-color: rgba(var(--accent-color-rgb), 0.1);
+      border-left: 4px solid var(--accent-color);
+      padding-left: calc(1rem - 4px);
+    }
+    li.search-result-item.added:hover {
+      background-color: rgba(var(--accent-color-rgb), 0.15);
+    }
+    .loader {
+      border: 4px solid var(--border-color);
+      border-top: 4px solid var(--accent-color);
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .theme-switcher { position: fixed; top: 1rem; right: 1rem; z-index: 1050; }
+    .form-check-input:checked { background-color: var(--accent-color); border-color: var(--accent-color); }
+    .form-switch .form-check-input {
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(0,0,0,0.25)'/%3e%3c/svg%3e");
+    }
+    [data-bs-theme="dark"] .form-switch .form-check-input {
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(255,255,255,0.25)'/%3e%3c/svg%3e");
+    }
+    .form-switch .form-check-input:focus {
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2386b7fe'/%3e%3c/svg%3e");
+    }
+	.form-select.form-select-lg {
+	  border: 1px solid #ced4da; /* Fügt einen grauen Rahmen hinzu */
+	  font-size: 0.9rem;
+	  padding: 0.5rem 1rem;
+	}
+  </style>
+</head>
+<body class="py-4">
+
+  <div class="theme-switcher">
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" id="themeSwitch">
+      <label class="form-check-label" for="themeSwitch">🌙</label>
+    </div>
+  </div>
+
+  <div class="container">
+    <header class="tool-header">
+      <img src="https://images.ctfassets.net/m7eu9zywvtpm/7CB6zclybkWkpCINzwMmVh/5722a5300cb6c1b932d40518f89f1c3d/copy.png" alt="Copy Icon">
+      <h1 class="display-6 fw-bold">Contentful Kopier-Tool</h1>
+    </header>
+
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <main class="main-card">
+          <div class="accordion" id="mainAccordion">
+
+            <div class="accordion-item">
+              <h2 class="accordion-header" id="headingStep1">
+                <button id="accordionBtnStep1" class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStep1" aria-expanded="true" aria-controls="collapseStep1">
+                  <span class="d-inline-flex align-items-center flex-grow-1"><span class="step-icon">1</span>Access Token</span><span id="statusIconStep1" class="status-icon"></span>
+                </button>
+              </h2>
+              <div id="collapseStep1" class="accordion-collapse collapse show" aria-labelledby="headingStep1" data-bs-parent="#mainAccordion">
+                <div class="accordion-body">
+                  <p class="text-muted">Bitte gib deinen Contentful Management API (CMA) Token ein, um zu beginnen.</p>
+                  <div class="input-group">
+                    <input type="password" id="accessToken" name="accessToken" class="form-control form-control-lg" placeholder="Ihr CMA Token">
+                    <button id="validateTokenBtn" class="btn btn-primary">Token prüfen & Spaces laden</button>
+                  </div>
+                  <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="rememberTokenCheck">
+                    <label class="form-check-label" for="rememberTokenCheck">Token für 7 Tage speichern</label>
+                  </div>
+                  <div id="tokenLoader" class="loader mt-2 d-none"></div>
+                  <div id="tokenStatus" class="form-text mt-1"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item">
+              <h2 class="accordion-header" id="headingStep2">
+                <button id="accordionBtnStep2" class="accordion-button collapsed disabled" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStep2" aria-expanded="false" aria-controls="collapseStep2" disabled>
+                  <span class="d-inline-flex align-items-center flex-grow-1"><span class="step-icon">2</span>Quell- und Ziel-Space</span><span id="statusIconStep2" class="status-icon"></span>
+                </button>
+              </h2>
+              <div id="collapseStep2" class="accordion-collapse collapse" aria-labelledby="headingStep2" data-bs-parent="#mainAccordion">
+                <div class="accordion-body">
+                  <p class="text-muted">Wähle den Space, aus dem du kopieren möchtest (Quelle) und den Space, in den du kopieren möchtest (Ziel).</p>
+                  <div id="spaceSelectionSection" class="row g-3">
+                    <div class="col-md-6">
+                      <label for="sourceSpace" class="form-label">Quell-Space</label>
+                      <select id="sourceSpace" name="sourceSpace" class="form-select form-select-lg" aria-label="Quell-Space Auswahl"><option value="">Quell-Space wählen...</option></select>
+                    </div>
+                    <div class="col-md-6">
+                      <label for="targetSpace" class="form-label">Ziel-Space</label>
+                      <select id="targetSpace" name="targetSpace" class="form-select form-select-lg" aria-label="Ziel-Space Auswahl"><option value="">Ziel-Space wählen...</option></select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item">
+              <h2 class="accordion-header" id="headingStep3">
+                <button id="accordionBtnStep3" class="accordion-button collapsed disabled" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStep3" aria-expanded="false" aria-controls="collapseStep3" disabled>
+                  <span class="d-inline-flex align-items-center flex-grow-1"><span class="step-icon">3</span>Quelleinträge auswählen</span><span id="statusIconStep3" class="status-icon"></span>
+                </button>
+              </h2>
+              <div id="collapseStep3" class="accordion-collapse collapse" aria-labelledby="headingStep3" data-bs-parent="#mainAccordion">
+                <div class="accordion-body">
+                  <div id="entrySelectionSection">
+                    <p class="text-muted">Suche nach Einträgen oder füge deren IDs direkt in das Textfeld ein (eine ID pro Zeile).</p>
+                    <label for="entrySearchInput" class="form-label fw-bold">Eintrag suchen</label>
+                    <div class="input-group mb-2">
+                      <input type="text" id="entrySearchInput" class="form-control" placeholder="Name oder Textteil des Eintrags suchen...">
+                      <button id="searchEntryBtn" class="btn btn-outline-secondary" type="button">Suchen</button>
+                    </div>
+
+                    <div class="mb-3">
+                      <label for="contentTypeFilterInput" class="form-label">Nach Content-Typ filtern</label>
+                      <div class="dropdown">
+                        <input type="text" id="contentTypeFilterInput" class="form-control dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" placeholder="Alle Typen (zum Filtern tippen)" autocomplete="off">
+                        <div id="contentTypeFilterMenu" class="dropdown-menu w-100" aria-labelledby="contentTypeFilterInput" style="max-height: 250px; overflow-y: auto;"></div>
+                        <input type="hidden" id="contentTypeFilterValue">
+                      </div>
+                    </div>
+
+                    <div id="searchLoader" class="loader my-2 d-none"></div>
+                    <div id="searchResultsContainer" class="mb-3 d-none">
+                      <ul id="actualResultsList" class="list-group list-group-flush"></ul>
+                      <div id="paginationControls" class="d-none mt-2 text-center">
+                        <button id="prevPageBtn" class="btn btn-sm btn-outline-secondary me-2" disabled>‹ Vorherige</button>
+                        <span id="pageInfo" class="align-middle small">Seite 1</span>
+                        <button id="nextPageBtn" class="btn btn-sm btn-outline-secondary ms-2" disabled>Nächste ›</button>
+                      </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <label for="entryIds" class="form-label fw-bold">Zu verarbeitende Entry ID(s)</label>
+                    <textarea id="entryIds" name="entryIds" class="form-control" placeholder="Eine Entry ID pro Zeile hier einfügen oder über Suche hinzufügen" style="min-height: 120px;"></textarea>
+                    <div id="entryLoader" class="loader mt-2 d-none"></div>
+                    <div id="entryName" class="form-text mt-1"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item">
+              <h2 class="accordion-header" id="headingStep4">
+                <button id="accordionBtnStep4" class="accordion-button collapsed disabled" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStep4" aria-expanded="false" aria-controls="collapseStep4" disabled>
+                  <span class="d-inline-flex align-items-center flex-grow-1"><span class="step-icon">4</span>Konfiguration & Optionen</span><span id="statusIconStep4" class="status-icon"></span>
+                </button>
+              </h2>
+              <div id="collapseStep4" class="accordion-collapse collapse" aria-labelledby="headingStep4" data-bs-parent="#mainAccordion">
+                <div class="accordion-body">
+                 <div id="targetActionSection">
+                    <h6 class="fw-bold">Aktionstyp</h6>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="targetAction" id="actionCreateNew" value="create">
+                      <label class="form-check-label" for="actionCreateNew">Neu im Ziel-Space erstellen</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="targetAction" id="actionUpdateExisting" value="update">
+                      <label class="form-check-label" for="actionUpdateExisting">Bestehenden Eintrag im Ziel-Space aktualisieren</label>
+                      <small id="updateModeWarning" class="text-muted d-block ms-4">(Nur möglich, wenn genau ein Quelleintrag ausgewählt ist)</small>
+                    </div>
+                  </div>
+
+                  <div id="targetEntrySelectionSection" class="d-none mt-3">
+                    <h6 class="fw-bold">Zieleintrag auswählen</h6>
+                    <div id="selectedTargetEntryDisplay" class="d-none alert alert-info p-2"></div>
+
+                    <div class="input-group mb-2">
+                      <input type="text" id="targetEntrySearchInput" class="form-control" placeholder="Zu aktualisierenden Eintrag im Ziel-Space suchen...">
+                      <button id="searchTargetEntryBtn" class="btn btn-info" type="button">Suchen</button>
+                    </div>
+                    <div id="targetSearchLoader" class="loader my-2 d-none"></div>
+                    <div id="targetSearchResultsContainer" class="mb-2 d-none"></div>
+                  </div>
+
+                  <div id="copyModeSection" class="mt-4">
+                    <h6 class="fw-bold">Kopiermodus für Verknüpfungen</h6>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="copyMode" id="copyModeAll" value="all">
+                      <label class="form-check-label" for="copyModeAll">Alles kopieren</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="copyMode" id="copyModeManual" value="manual">
+                      <label class="form-check-label" for="copyModeManual">Manuell auswählen</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="copyMode" id="copyModeRootOnly" value="root_only_no_links">
+                      <label class="form-check-label" for="copyModeRootOnly">Nur Haupteintrag (ohne Verknüpfungen)</label>
+                    </div>
+                    <button id="configureSelectionBtn" class="btn btn-outline-secondary btn-sm mt-2 d-none">Auswahl konfigurieren...</button>
+                  </div>
+
+                  <div id="publishOptionSection" class="mt-4">
+                    <h6 class="fw-bold">Veröffentlichungsoption</h6>
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="publishTargetEntriesCheck">
+                      <label class="form-check-label" for="publishTargetEntriesCheck">Kopierte/Aktualisierte Elemente im Ziel direkt publishen (falls Quelle veröffentlicht war)</label>
+                    </div>
+                    <div class="form-check mt-2">
+                      <input class="form-check-input" type="checkbox" id="copySchedulesCheck">
+                      <label class="form-check-label" for="copySchedulesCheck">Geplante Aktionen (Schedules) mitkopieren</label>
+                      <small class="text-muted d-block ms-4">(Kopiert 'publish' und 'unpublish' Aktionen, die in der Zukunft liegen.)</small>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </main>
+
+        <div id="logOutputContainer" class="mt-4 p-4">
+          <h3 class="h5 mb-2">Log-Ausgabe:</h3>
+          <div id="logOutput" class="form-control p-3" style="height: 250px; overflow-y: auto; font-size: 0.8rem;">Warte auf Aktion...</div>
+        </div>
+
+      </div>
+      <div class="col-lg-4">
+        <div id="dynamicSummaryCard" class="card" style="position: sticky; top: 1rem;">
+          <div class="card-header">
+            <h5 class="mb-0 fw-bold">Zusammenfassung</h5>
+          </div>
+          <div class="card-body">
+            <dl class="row mb-3 small">
+              <dt class="col-5 fw-normal text-muted">Von Space:</dt>
+              <dd class="col-7" id="summarySourceSpace"><em>---</em></dd>
+
+              <dt class="col-5 fw-normal text-muted">Nach Space:</dt>
+              <dd class="col-7" id="summaryTargetSpace"><em>---</em></dd>
+
+              <dt class="col-5 fw-normal text-muted">Aktion:</dt>
+              <dd class="col-7" id="summaryActionType"><em>---</em></dd>
+
+              <dt class="col-5 fw-normal text-muted d-none" id="summaryTargetEntryLabel">Ziel-Eintrag:</dt>
+              <dd class="col-7 d-none" id="summaryTargetEntry"><em>---</em></dd>
+
+              <dt class="col-5 fw-normal text-muted">Kopiermodus:</dt>
+              <dd class="col-7" id="summaryCopyMode"><em>---</em></dd>
+
+              <dt class="col-5 fw-normal text-muted">Publish:</dt>
+              <dd class="col-7" id="summaryPublish"><em>---</em></dd>
+              
+              <dt class="col-5 fw-normal text-muted">Schedules:</dt>
+              <dd class="col-7" id="summarySchedules"><em>---</em></dd>
+            </dl>
+            <hr>
+            <h6 id="summaryMainEntryCountHeader">Haupteinträge (<span id="summaryMainEntryActualCount">0</span>):</h6>
+            <ul class="list-group list-group-flush mb-3" id="summaryEntryList" style="max-height: 200px; overflow-y: auto; font-size: 0.8em;">
+              <li class="list-group-item text-muted p-2"><em>Keine Einträge ausgewählt</em></li>
+            </ul>
+            <div class="alert alert-warning mt-3 small" role="alert">
+              <strong>Achtung:</strong> Der Vorgang kann nach dem Start nicht mehr rückgängig gemacht werden.
+            </div>
+            <div class="mt-4 text-center">
+              <button type="button" class="btn btn-primary btn-lg w-100" id="confirmCopyBtn" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-clipboard-check-fill me-2" viewBox="0 0 16 16"><path d="M6.5 0A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0zm3 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5z"/><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1A2.5 2.5 0 0 1 9.5 5h-3A2.5 2.5 0 0 1 4 2.5v-1Zm6.854 7.354-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 0 1 .708-.708L7.5 10.793l2.646-2.647a.5.5 0 0 1 .708.708"/></svg>
+                Vorgang jetzt starten
+              </button>
+              <div id="copyLoader" class="loader mt-2 d-none"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top" style="border-color: var(--border-color) !important;">
+      <p class="col-md-4 mb-0 text-muted">Version 2.2 (23.10.2025)</p>
+      <p class="col-md-4 mb-0 text-muted text-end ms-auto">internal use only</p>
+    </footer>
+  </div>
+
+  <div class="modal fade" id="manualSelectionModal" tabindex="-1" aria-labelledby="manualSelectionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="manualSelectionModalLabel">Manuelle Auswahl konfigurieren</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+          <p id="modalEntryName" class="fw-bold mb-3"></p>
+          <div id="modalLoader" class="loader d-none mb-3"></div>
+          <div id="modalError" class="alert alert-danger d-none"></div>
+          <div id="modalContentRootFields" class="mb-4">
+            <h6>Felder des Haupteintrags:</h6>
+            <div id="rootFieldsCheckboxes"></div>
+          </div>
+          <hr>
+          <div id="modalContentLinkedItems" class="mt-4">
+            <h6>Direkt verlinkte Elemente:</h6>
+            <div id="linkedItemsCheckboxes"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+          <button type="button" class="btn btn-primary" id="saveSelectionBtn">Auswahl speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // --- START: MODERN UI & THEME SCRIPT ---
+    // UI-Elemente für Akkordeon-Steuerung
+    const accordionBtnStep1 = document.getElementById('accordionBtnStep1');
+    const accordionBtnStep2 = document.getElementById('accordionBtnStep2');
+    const accordionBtnStep3 = document.getElementById('accordionBtnStep3');
+    const accordionBtnStep4 = document.getElementById('accordionBtnStep4');
+    const allAccordionBtns = [accordionBtnStep1, accordionBtnStep2, accordionBtnStep3, accordionBtnStep4];
+
+    const collapseStep1 = new bootstrap.Collapse(document.getElementById('collapseStep1'), { toggle: false });
+    const collapseStep2 = new bootstrap.Collapse(document.getElementById('collapseStep2'), { toggle: false });
+    const collapseStep3 = new bootstrap.Collapse(document.getElementById('collapseStep3'), { toggle: false });
+    const collapseStep4 = new bootstrap.Collapse(document.getElementById('collapseStep4'), { toggle: false });
+
+    const statusIconStep1 = document.getElementById('statusIconStep1');
+    const statusIconStep2 = document.getElementById('statusIconStep2');
+    const statusIconStep3 = document.getElementById('statusIconStep3');
+    const statusIconStep4 = document.getElementById('statusIconStep4');
+    const allStatusIcons = [statusIconStep1, statusIconStep2, statusIconStep3, statusIconStep4];
+
+    const ICONS = {
+      locked: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-lock-fill icon-locked" viewBox="0 0 16 16"><path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2"/></svg>`,
+      complete: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check-circle-fill icon-complete" viewBox="0 0 16 16"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></svg>`,
+    };
+
+    function setStepStatus(step, status) {
+      const btn = allAccordionBtns[step - 1];
+      const icon = allStatusIcons[step - 1];
+
+      btn.classList.remove('disabled');
+      btn.disabled = false;
+      icon.innerHTML = '';
+
+      if (status === 'locked') {
+        btn.classList.add('disabled');
+        btn.disabled = true;
+        icon.innerHTML = ICONS.locked;
+      } else if (status === 'completed') {
+        icon.innerHTML = ICONS.complete;
+      }
+    }
+
+    function openAccordionStep(step) {
+      const allCollapses = [collapseStep1, collapseStep2, collapseStep3, collapseStep4];
+
+      allCollapses.forEach((collapse, index) => {
+        if (index === step - 1) {
+          collapse.show();
+        } else {
+          collapse.hide();
         }
-    </script>
+      });
+    }
+
+    // Theme Switcher Logic
+    const themeSwitch = document.getElementById('themeSwitch');
+    const themeSwitchLabel = document.querySelector('label[for="themeSwitch"]');
+    const getPreferredTheme = () => {
+      const storedTheme = localStorage.getItem('theme');
+      if (storedTheme) return storedTheme;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    const setTheme = theme => {
+      if (theme === 'dark') {
+        document.documentElement.setAttribute('data-bs-theme', 'dark');
+        themeSwitchLabel.textContent = '☀️';
+      } else {
+        document.documentElement.setAttribute('data-bs-theme', 'light');
+        themeSwitchLabel.textContent = '🌙';
+      }
+      localStorage.setItem('theme', theme);
+    }
+
+    const currentTheme = getPreferredTheme();
+    setTheme(currentTheme);
+    themeSwitch.checked = currentTheme === 'dark';
+
+    themeSwitch.addEventListener('change', () => {
+      setTheme(themeSwitch.checked ? 'dark' : 'light');
+    });
+
+    // Initial UI State for Accordion
+    function initializeUi() {
+      setStepStatus(1, 'active');
+      setStepStatus(2, 'locked');
+      setStepStatus(3, 'locked');
+      setStepStatus(4, 'locked');
+    }
+    // --- END: MODERN UI & THEME SCRIPT ---
+
+
+    // UI-Elemente
+    const accessTokenInput = document.getElementById('accessToken');
+    const validateTokenBtn = document.getElementById('validateTokenBtn');
+    const rememberTokenCheck = document.getElementById('rememberTokenCheck');
+    const tokenStatus = document.getElementById('tokenStatus');
+    const tokenLoader = document.getElementById('tokenLoader');
+    const sourceSpaceSelect = document.getElementById('sourceSpace');
+    const targetSpaceSelect = document.getElementById('targetSpace');
+    const entrySearchInput = document.getElementById('entrySearchInput');
+    const contentTypeFilterInput = document.getElementById('contentTypeFilterInput');
+    const contentTypeFilterMenu = document.getElementById('contentTypeFilterMenu');
+    const contentTypeFilterValue = document.getElementById('contentTypeFilterValue');
+    const searchEntryBtn = document.getElementById('searchEntryBtn');
+    const searchLoader = document.getElementById('searchLoader');
+    const searchResultsContainer = document.getElementById('searchResultsContainer');
+    const actualResultsList = document.getElementById('actualResultsList');
+    const paginationControlsDiv = document.getElementById('paginationControls');
+    const prevPageBtnEl = document.getElementById('prevPageBtn');
+    const nextPageBtnEl = document.getElementById('nextPageBtn');
+    const pageInfoEl = document.getElementById('pageInfo');
+    const entryIdsInput = document.getElementById('entryIds');
+    const entryLoader = document.getElementById('entryLoader');
+    const entryNameDisplay = document.getElementById('entryName');
+    const configureSelectionBtn = document.getElementById('configureSelectionBtn');
+    const publishTargetEntriesCheck = document.getElementById('publishTargetEntriesCheck');
+    const copySchedulesCheck = document.getElementById('copySchedulesCheck');
+    const copyLoader = document.getElementById('copyLoader');
+    const logOutput = document.getElementById('logOutput');
+    const manualSelectionModalElement = document.getElementById('manualSelectionModal');
+    const manualSelectionModal = new bootstrap.Modal(manualSelectionModalElement);
+    const modalEntryName = document.getElementById('modalEntryName');
+    const modalLoader = document.getElementById('modalLoader');
+    const modalError = document.getElementById('modalError');
+    const rootFieldsCheckboxes = document.getElementById('rootFieldsCheckboxes');
+    const linkedItemsCheckboxes = document.getElementById('linkedItemsCheckboxes');
+    const saveSelectionBtn = document.getElementById('saveSelectionBtn');
+    const confirmCopyBtn = document.getElementById('confirmCopyBtn');
+    const actionCreateNewRadio = document.getElementById('actionCreateNew');
+    const actionUpdateExistingRadio = document.getElementById('actionUpdateExisting');
+    const updateModeWarning = document.getElementById('updateModeWarning');
+    const targetEntrySelectionSection = document.getElementById('targetEntrySelectionSection');
+    const selectedTargetEntryDisplay = document.getElementById('selectedTargetEntryDisplay');
+    const targetEntrySearchInput = document.getElementById('targetEntrySearchInput');
+    const searchTargetEntryBtn = document.getElementById('searchTargetEntryBtn');
+    const targetSearchLoader = document.getElementById('targetSearchLoader');
+    const targetSearchResultsContainer = document.getElementById('targetSearchResultsContainer');
+
+    // Konstanten & State
+    const TOKEN_STORAGE_KEY = 'contentfulCopierToken';
+    const TOKEN_EXPIRY_DAYS = 7;
+    const SEARCH_DEBOUNCE_MS = 400;
+    const RESULTS_PER_PAGE = 10;
+    let currentCMAtoken = '';
+    let currentSpaces = [];
+    let currentEntryStructure = null;
+    let userSelections = { rootFields: [], linkedItems: [], linkedItemChildrenSelections: {} };
+    let currentBatchContentType = null;
+    let entrySearchTimeout;
+    let contentTypeSearchTimeout;
+    let fetchedContentTypesList = [];
+    let currentSearchPage = 1;
+    let totalSearchResults = 0;
+    let isSearchOpInProgress = false;
+    let globalCopiedEntriesMap;
+    let globalAssetCopyPromises;
+    let entryContentTypeCache = {};
+    let targetEntryToUpdateId = null;
+    let targetEntryToUpdateName = '';
+    let entryInfoCache = {};
+
+    // *** NEUE DYNAMISCHE ZUSAMMENFASSUNG ***
+    function updateDynamicSummary() {
+      // Helper function to set text or a placeholder
+      const setSummaryText = (el, value, placeholder = '---') => {
+        if (value) {
+          el.textContent = value;
+          el.classList.remove('text-muted', 'fst-italic');
+        } else {
+          el.innerHTML = `<em>${placeholder}</em>`;
+          el.classList.add('text-muted', 'fst-italic');
+        }
+      };
+
+      // Get all summary elements
+      const summarySourceSpaceEl = document.getElementById('summarySourceSpace');
+      const summaryTargetSpaceEl = document.getElementById('summaryTargetSpace');
+      const summaryActionTypeEl = document.getElementById('summaryActionType');
+      const summaryTargetEntryLabelEl = document.getElementById('summaryTargetEntryLabel');
+      const summaryTargetEntryEl = document.getElementById('summaryTargetEntry');
+      const summaryCopyModeEl = document.getElementById('summaryCopyMode');
+      const summaryPublishEl = document.getElementById('summaryPublish');
+      const summarySchedulesEl = document.getElementById('summarySchedules');
+      const summaryEntryCountEl = document.getElementById('summaryMainEntryActualCount');
+      const summaryEntryListEl = document.getElementById('summaryEntryList');
+
+      // 1. Update Source/Target Space
+      const sourceSpaceId = sourceSpaceSelect.value;
+      const targetSpaceId = targetSpaceSelect.value;
+      const sourceSpaceName = currentSpaces.find(s => s.sys.id === sourceSpaceId)?.name || sourceSpaceId;
+      const targetSpaceName = currentSpaces.find(s => s.sys.id === targetSpaceId)?.name || targetSpaceId;
+      setSummaryText(summarySourceSpaceEl, sourceSpaceName);
+      setSummaryText(summaryTargetSpaceEl, targetSpaceName);
+      summaryTargetSpaceEl.classList.toggle('text-danger', sourceSpaceId && targetSpaceId && sourceSpaceId === targetSpaceId);
+
+      // 2. Update Action
+      const isUpdate = actionUpdateExistingRadio.checked;
+      const isCreate = actionCreateNewRadio.checked;
+      let actionText = '';
+      if(isUpdate) actionText = "Bestehenden aktualisieren";
+      if(isCreate) actionText = "Neu erstellen";
+      setSummaryText(summaryActionTypeEl, actionText);
+
+      // 3. Update Target Entry
+      summaryTargetEntryLabelEl.classList.toggle('d-none', !isUpdate);
+      summaryTargetEntryEl.classList.toggle('d-none', !isUpdate);
+      if (isUpdate) {
+        const targetDisplayName = targetEntryToUpdateName || (targetEntryToUpdateId || '');
+        setSummaryText(summaryTargetEntryEl, targetDisplayName, 'Noch nicht ausgewählt');
+      }
+
+      // 4. Update Copy Mode
+      const selectedCopyModeVal = document.querySelector('input[name="copyMode"]:checked')?.value;
+      let copyModeText = '';
+      if (selectedCopyModeVal === 'all') copyModeText = "Alles kopieren";
+      else if (selectedCopyModeVal === 'manual') copyModeText = "Manuelle Auswahl";
+      else if (selectedCopyModeVal === 'root_only_no_links') copyModeText = "Nur Haupteinträge";
+      setSummaryText(summaryCopyModeEl, copyModeText);
+
+      // 5. Update Publish Option
+      setSummaryText(summaryPublishEl, publishTargetEntriesCheck.checked ? "Ja (wenn Quelle publiziert)" : "Nein");
+      
+      // 5b. Update Schedules
+      setSummaryText(summarySchedulesEl, copySchedulesCheck.checked ? "Ja" : "Nein");
+
+      // 6. Update Entry List
+      const entryIdListVal = getEntryIds();
+      summaryEntryCountEl.textContent = entryIdListVal.length;
+      summaryEntryListEl.innerHTML = '';
+      if (entryIdListVal.length === 0) {
+        summaryEntryListEl.innerHTML = '<li class="list-group-item text-muted p-2"><em>Keine Einträge ausgewählt</em></li>';
+      } else {
+        entryIdListVal.slice(0, 10).forEach(id => {
+            const li = document.createElement('li');
+            li.className = 'list-group-item py-2 px-2 border-0';
+            const entryInfo = entryInfoCache[id];
+            const name = entryInfo?.name || id;
+            const type = entryInfo?.type || '...';
+            li.innerHTML = `
+            <div class="d-flex flex-column w-100 min-w-0">
+                <span class="text-truncate" title="${name}">
+                    ${name}
+                </span>
+                <div class="mt-1">
+                    <span class="badge text-bg-secondary fw-normal">
+                        ${type}
+                    </span>
+                </div>
+            </div>
+            `;
+            li.title = `Name: ${name}\nTyp: ${type}\nID: ${id}`;
+            summaryEntryListEl.appendChild(li);
+        });
+        if (entryIdListVal.length > 10) {
+          const li = document.createElement('li');
+          li.className = 'list-group-item py-1 px-2 text-muted border-0';
+          li.textContent = `... und ${entryIdListVal.length - 10} weitere`;
+          summaryEntryListEl.appendChild(li);
+        }
+      }
+    }
+
+    // *** ANGEPASSTE updateUIState Funktion ***
+    function updateUIState() {
+      // Step 1 is always active
+      setStepStatus(1, 'active');
+
+      // Step 2: Spaces
+      const tokenValid = !!currentCMAtoken;
+      if (tokenValid) {
+        setStepStatus(2, 'active');
+        if (sourceSpaceSelect.value && targetSpaceSelect.value && sourceSpaceSelect.value !== targetSpaceSelect.value) {
+          setStepStatus(2, 'completed');
+        }
+      } else {
+        initializeUi();
+        return;
+      }
+
+      // Step 3: Entries
+      const spacesSelected = sourceSpaceSelect.value && targetSpaceSelect.value;
+      if(spacesSelected) {
+        setStepStatus(3, 'active');
+        if (getEntryIds().length > 0) {
+          setStepStatus(3, 'completed');
+        }
+      } else {
+        setStepStatus(3, 'locked');
+      }
+
+      // Step 4: Config
+      const entriesSelected = getEntryIds().length > 0;
+      if(spacesSelected && entriesSelected) {
+        setStepStatus(4, 'active');
+        const isActionSelected = actionCreateNewRadio.checked || actionUpdateExistingRadio.checked;
+        const isCopyModeSelected = !!document.querySelector('input[name="copyMode"]:checked');
+        if (isActionSelected && isCopyModeSelected) {
+          setStepStatus(4, 'completed');
+        }
+      } else {
+        setStepStatus(4, 'locked');
+      }
+
+      // --- Logic for elements inside accordion and main button ---
+      const entryIdList = getEntryIds();
+      const isSingleEntry = entryIdList.length === 1;
+
+      // Enable/disable update mode
+      actionUpdateExistingRadio.disabled = !isSingleEntry;
+      updateModeWarning.classList.toggle('d-none', isSingleEntry);
+      if (!isSingleEntry && actionUpdateExistingRadio.checked) {
+        actionUpdateExistingRadio.checked = false;
+         actionCreateNewRadio.dispatchEvent(new Event('change')); // Trigger change to update UI
+      }
+
+      // Enable/disable manual copy mode
+      const allowManualModeBase = (isSingleEntry || (entryIdList.length > 1 && currentBatchContentType !== null));
+      document.getElementById('copyModeManual').disabled = !allowManualModeBase;
+      if (!allowManualModeBase && document.getElementById('copyModeManual').checked) {
+        document.getElementById('copyModeManual').checked = false;
+        document.getElementById('copyModeAll').dispatchEvent(new Event('change'));
+      }
+      configureSelectionBtn.classList.toggle('d-none', !(allowManualModeBase && document.getElementById('copyModeManual').checked));
+
+      // --- Final Confirmation Button State ---
+      const isSpacesValid = sourceSpaceSelect.value && targetSpaceSelect.value && sourceSpaceSelect.value !== targetSpaceSelect.value;
+      const isUpdateMode = actionUpdateExistingRadio.checked;
+      const isUpdateModeReady = isUpdateMode && targetEntryToUpdateId !== null;
+      const isCreateModeReady = actionCreateNewRadio.checked;
+      const copyModeSelected = document.querySelector('input[name="copyMode"]:checked');
+
+      const canProceed = isSpacesValid && entryIdList.length > 0 && (isUpdateModeReady || isCreateModeReady) && copyModeSelected;
+      confirmCopyBtn.disabled = !canProceed;
+
+      // --- Update summary on every state change ---
+      updateDynamicSummary();
+    }
+
+    // Hilfsfunktionen (ORIGINAL, minimal angepasst für Logging)
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+    function showLoader(loaderElement, show) { loaderElement.classList.toggle('d-none', !show); }
+    function appendToLog(message, type = 'info') {
+      const cleanMessage = message.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const logEntry = document.createElement('div');
+      logEntry.classList.add('log-entry', `log-${type}`);
+      logEntry.innerHTML = `[${new Date().toLocaleTimeString()}] ${cleanMessage}`;
+      if (logOutput.firstChild && logOutput.firstChild.textContent === 'Warte auf Aktion...') {
+        logOutput.innerHTML = '';
+      }
+      logOutput.appendChild(logEntry);
+      logOutput.scrollTop = logOutput.scrollHeight;
+    }
+    function saveToken(token) {
+      const expiry = new Date().getTime() + (TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+      localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({ value: token, expiry: expiry }));
+    }
+    function loadToken() {
+      const storedTokenData = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (storedTokenData) {
+        try {
+          const tokenData = JSON.parse(storedTokenData);
+          if (new Date().getTime() < tokenData.expiry) return tokenData.value;
+          else localStorage.removeItem(TOKEN_STORAGE_KEY);
+        } catch (e) { localStorage.removeItem(TOKEN_STORAGE_KEY); }
+      }
+      return null;
+    }
+    function getEntryIds() { return entryIdsInput.value.trim().split('\n').map(id => id.trim()).filter(id => id !== '' && id !== 'undefined');}
+    function populateSpaceSelects(spaces) {
+      sourceSpaceSelect.innerHTML = '<option value="">Quell-Space wählen...</option>';
+      targetSpaceSelect.innerHTML = '<option value="">Ziel-Space wählen...</option>';
+      spaces.forEach(space => {
+        const option = document.createElement('option');
+        option.value = space.sys.id;
+        option.textContent = `${space.name} (${space.sys.id})`;
+        sourceSpaceSelect.appendChild(option.cloneNode(true));
+        targetSpaceSelect.appendChild(option);
+      });
+    }
+    function getContentTypeDisplayName(contentTypeId) {
+      const foundType = fetchedContentTypesList.find(ct => ct.id === contentTypeId);
+      return foundType ? foundType.name : contentTypeId;
+    }
+
+    // --- START ORIGINAL SCRIPT LOGIC (Unverändert, bis auf UI State Calls) ---
+
+    async function jsApiRequest(url, method = 'GET', bodyData = null, extraHeaders = {}, retries = 5, currentBackoff = 500) {
+      const headers = { 'Authorization': `Bearer ${currentCMAtoken}`, 'Content-Type': 'application/vnd.contentful.management.v1+json', ...extraHeaders };
+      const options = { method: method.toUpperCase(), headers: headers };
+      if (bodyData && (method.toUpperCase() === 'POST' || method.toUpperCase() === 'PUT')) { options.body = JSON.stringify(bodyData); }
+      try {
+        const response = await fetch(url, options);
+        if (response.status === 429 && retries > 0) {
+          appendToLog(`[RATE LIMIT] Warte ${currentBackoff}ms. Erneuter Versuch für ${method} ${url}. Verbleibende Versuche: ${retries -1}`, 'warning');
+          await sleep(currentBackoff);
+          return await jsApiRequest(url, method, bodyData, extraHeaders, retries - 1, currentBackoff * 2);
+        }
+        if (!response.ok) {
+          const errorText = await response.text(); let errorDetail = errorText;
+          try { const errorJson = JSON.parse(errorText); errorDetail = errorJson.message || JSON.stringify(errorJson.details) || errorText; } catch (e) { }
+          appendToLog(`[API FEHLER] (${response.status}) für ${method} ${url}. Antwort: ${errorDetail.substring(0, 300)}...`, 'error');
+          return null;
+        }
+        if (response.status === 204) { return true; }
+        return await response.json();
+      } catch (error) {
+        appendToLog(`[NETZWERK FEHLER] Anfrage an ${method} ${url} fehlgeschlagen: ${error.message}`, 'error');
+        return null;
+      }
+    }
+
+    async function processCustomGridLinksRecursive(node, sourceSpace, targetSpace, envId, publishTarget) {
+      if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) { await processCustomGridLinksRecursive(node[i], sourceSpace, targetSpace, envId, publishTarget); } }
+      else if (typeof node === 'object' && node !== null) {
+        if (node.hasOwnProperty('reference') && node.reference && typeof node.reference.id === 'string') {
+          const sourceLinkedId = node.reference.id; appendToLog(`[GRID-LINK] Benutzerdefinierte Referenz '${sourceLinkedId}' im contentGrid gefunden.`, 'action');
+          const newLinkedId = await jsCopyEntryRecursive(sourceSpace, targetSpace, envId, sourceLinkedId, publishTarget, null, 'all', [], [], false, null);
+          if (newLinkedId) { node.reference.id = newLinkedId; appendToLog(`[GRID-LINK] Referenz-ID erfolgreich auf '${newLinkedId}' aktualisiert.`, 'success'); }
+          else { appendToLog(`[GRID-LINK FEHLER] Kopieren der Referenz '${sourceLinkedId}' fehlgeschlagen.`, 'error'); delete node.reference; }
+        } else { for (const key in node) { if (node.hasOwnProperty(key)) { await processCustomGridLinksRecursive(node[key], sourceSpace, targetSpace, envId, publishTarget); } } }
+      }
+    }
+
+    function fixRichTextDataRecursiveJS(node) {
+      if (typeof node !== 'object' || node === null) return;
+      if (node.data && Array.isArray(node.data) && node.data.length === 0) { node.data = {}; }
+      if (node.content && Array.isArray(node.content)) { node.content.forEach(childNode => fixRichTextDataRecursiveJS(childNode)); }
+    }
+
+    function replaceTextInRichText(node) {
+      if (!node || typeof node !== 'object') { return; }
+      if (node.nodeType === 'text' && typeof node.value === 'string') {
+        const tempPlaceholderForMediaMarkt = '___SATURN_TO_CAMELCASE_MM_SWAP___';
+        const tempPlaceholderFor_mediamarkt = '___saturn_TO_lowercase_mm_SWAP___';
+        node.value = node.value.replace(/\bSaturn\b/g, tempPlaceholderForMediaMarkt);
+        node.value = node.value.replace(/\bSATURN\b/g, tempPlaceholderForMediaMarkt);
+        node.value = node.value.replace(/\bwww.saturn.de\b/g, tempPlaceholderFor_mediamarkt);
+        node.value = node.value.replace(/\bMediaMarkt\b/g, 'SATURN');
+        node.value = node.value.replace(/\bMediamarkt\b/g, 'SATURN');
+        node.value = node.value.replace(/\bwww.mediamarkt.de\b/g, 'www.saturn.de');
+        node.value = node.value.replace(new RegExp(tempPlaceholderForMediaMarkt, 'g'), 'MediaMarkt');
+        node.value = node.value.replace(new RegExp(tempPlaceholderFor_mediamarkt, 'g'), 'www.mediamarkt.de');
+      }
+      if (node.content && Array.isArray(node.content)) {
+        node.content.forEach(childNode => replaceTextInRichText(childNode));
+      }
+    }
+
+    async function jsPublishEntity(spaceId, envId, entityType, entityId, version) {
+      appendToLog(`[AKTION] Veröffentliche ${entityType} '${entityId}' (Version: ${version})...`);
+      const publishUrl = `https://api.contentful.com/spaces/${spaceId}/environments/${envId}/${entityType}/${entityId}/published`;
+      const headers = { 'X-Contentful-Version': version };
+      const responseData = await jsApiRequest(publishUrl, 'PUT', null, headers);
+      if (responseData && responseData.sys && responseData.sys.publishedVersion) { return true; }
+      appendToLog(`[FEHLER] Veröffentlichung von ${entityType} '${entityId}' scheint fehlgeschlagen zu sein.`, 'error');
+      return false;
+    }
+
+    async function jsCopyScheduledActions(sourceSpace, targetSpace, envId, sourceEntryId, targetEntryId) {
+      appendToLog(`[SCHEDULE] Prüfe geplante Aktionen für Quell-Eintrag '${sourceEntryId}'...`, 'action');
+      const sourceActionsUrl = `https://api.contentful.com/spaces/${sourceSpace}/scheduled_actions?entity.sys.id=${sourceEntryId}&environment.sys.id=${envId}`;
+      const scheduledActionsData = await jsApiRequest(sourceActionsUrl);
+
+      if (!scheduledActionsData || !scheduledActionsData.items || scheduledActionsData.items.length === 0) {
+        appendToLog(`[SCHEDULE] Keine geplanten Aktionen für Quelle '${sourceEntryId}' gefunden.`, 'info');
+        return;
+      }
+      const now = new Date();
+      const validFutureActions = scheduledActionsData.items.filter(action => {
+        const isValidAction = action.action === 'publish' || action.action === 'unpublish';
+        if (!isValidAction) return false;
+        const scheduleDate = new Date(action.scheduledFor.datetime);
+        if (scheduleDate < now) {
+          appendToLog(`[SCHEDULE] Aktion '${action.action}' am ${action.scheduledFor.datetime} liegt in der Vergangenheit. Wird übersprungen.`, 'warning');
+          return false;
+        }
+        return true;
+      });
+
+      if (validFutureActions.length === 0) {
+        appendToLog(`[SCHEDULE] Keine *gültigen* (publish/unpublish in der Zukunft) Aktionen für Quelle '${sourceEntryId}' gefunden.`, 'info');
+        return;
+      }
+      appendToLog(`[SCHEDULE] ${validFutureActions.length} geplante Aktion(en) für Quelle '${sourceEntryId}' gefunden. Kopiere sie nach Ziel '${targetEntryId}'...`, 'info');
+      const targetCreateUrl = `https://api.contentful.com/spaces/${targetSpace}/scheduled_actions`;
+      for (const action of validFutureActions) {
+        const createPayload = {
+          entity: {
+            sys: { type: 'Link', linkType: 'Entry', id: targetEntryId }
+          },
+          environment: {
+            sys: { type: 'Link', linkType: 'Environment', id: envId }
+          },
+          scheduledFor: {
+            datetime: action.scheduledFor.datetime,
+            timezone: action.scheduledFor.timezone || 'Europe/Berlin'
+          },
+          action: action.action
+        };
+        const newAction = await jsApiRequest(targetCreateUrl, 'POST', createPayload);
+        if (newAction && newAction.sys) {
+          appendToLog(`[SCHEDULE] Aktion '${newAction.action}' für Ziel-Eintrag '${targetEntryId}' erfolgreich geplant für ${newAction.scheduledFor.datetime}.`, 'success');
+        } else {
+          appendToLog(`[SCHEDULE] FEHLER beim Planen der Aktion '${action.action}' (von Quelle ${action.sys.id}) für Ziel-Eintrag '${targetEntryId}'.`, 'error');
+        }
+        await sleep(250);
+      }
+    }
+    
+    async function jsCopyAssetRecursive(sourceSpace, targetSpace, envId, assetId, publishTarget) {
+        if (globalAssetCopyPromises.has(assetId)) {
+            appendToLog(`[CACHE] Asset '${assetId}' wird bereits verarbeitet. Warte auf dessen Abschluss...`, 'info');
+            return await globalAssetCopyPromises.get(assetId);
+        }
+
+        const copyPromise = (async () => {
+            appendToLog(`[ASSET] Starte Kopiervorgang für Quell-Asset '${assetId}'...`);
+
+            const sourceAssetUrl = `https://api.contentful.com/spaces/${sourceSpace}/environments/${envId}/assets/${assetId}`;
+            const sourceAsset = await jsApiRequest(sourceAssetUrl);
+            if (!sourceAsset || !sourceAsset.fields || !sourceAsset.fields.file) {
+                appendToLog(`[FEHLER] Quell-Asset '${assetId}' konnte nicht geladen werden.`, 'error');
+                return null;
+            }
+
+            const initialFields = {};
+            if (sourceAsset.fields.title) initialFields.title = sourceAsset.fields.title;
+            if (sourceAsset.fields.description) initialFields.description = sourceAsset.fields.description;
+            
+            const createUrl = `https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/assets`;
+            const emptyAsset = await jsApiRequest(createUrl, 'POST', { fields: initialFields });
+            
+            if (!emptyAsset || !emptyAsset.sys) {
+                appendToLog(`[FEHLER] Leeres Asset für Quelle '${assetId}' konnte nicht erstellt werden.`, 'error');
+                return null;
+            }
+            const newAssetId = emptyAsset.sys.id;
+            let currentVersion = emptyAsset.sys.version;
+            appendToLog(`[ASSET] Leeres Ziel-Asset '${newAssetId}' (V${currentVersion}) erstellt. Füge Datei-Infos hinzu...`);
+            
+            await sleep(250);
+
+            const fileFields = {};
+            const localesToProcess = [];
+            for (const locale in sourceAsset.fields.file) {
+                const fileDetails = sourceAsset.fields.file[locale];
+                if (fileDetails.url && fileDetails.fileName && fileDetails.contentType) {
+                    localesToProcess.push(locale);
+                    fileFields[locale] = {
+                        contentType: fileDetails.contentType,
+                        fileName: fileDetails.fileName,
+                        upload: `https:${fileDetails.url}`
+                    };
+                }
+            }
+
+            if (localesToProcess.length === 0) {
+                 appendToLog(`[FEHLER] Keine gültigen Dateien im Quell-Asset '${assetId}' gefunden.`, 'error');
+                 return null;
+            }
+            
+            const updateUrl = `https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/assets/${newAssetId}`;
+            const updatedAsset = await jsApiRequest(updateUrl, 'PUT', { fields: { ...initialFields, file: fileFields } }, { 'X-Contentful-Version': currentVersion });
+
+            if (!updatedAsset || !updatedAsset.sys) {
+                appendToLog(`[FEHLER] Datei-Informationen konnten dem Asset '${newAssetId}' nicht hinzugefügt werden.`, 'error');
+                return null;
+            }
+            currentVersion = updatedAsset.sys.version;
+            appendToLog(`[ASSET] Datei-Informationen zu '${newAssetId}' hinzugefügt. Starte Verarbeitung...`);
+
+            for (const locale of localesToProcess) {
+                const processUrl = `https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/assets/${newAssetId}/files/${locale}/process`;
+                await jsApiRequest(processUrl, 'PUT', {}, { 'X-Contentful-Version': currentVersion });
+                await sleep(200);
+            }
+
+            appendToLog(`[ASSET] Warte auf Verarbeitung von '${newAssetId}'...`, 'process');
+            let isProcessed = false;
+            let finalAssetFromPoll = null;
+            const maxRetries = 30;
+            const pollInterval = 4000;
+
+            for (let i = 0; i < maxRetries; i++) {
+                const assetStatus = await jsApiRequest(updateUrl);
+                if (assetStatus && assetStatus.fields && assetStatus.fields.file) {
+                    const allLocalesProcessed = localesToProcess.every(locale => 
+                        assetStatus.fields.file[locale] && assetStatus.fields.file[locale].url
+                    );
+                    if (allLocalesProcessed) {
+                        isProcessed = true;
+                        finalAssetFromPoll = assetStatus;
+                        appendToLog(`[ERFOLG] Asset '${newAssetId}' wurde vollständig verarbeitet.`, 'success');
+                        break;
+                    }
+                }
+                if (i < maxRetries - 1) {
+                    appendToLog(`[ASSET] Asset '${newAssetId}' noch nicht bereit... (Versuch ${i + 1}/${maxRetries})`, 'info');
+                    await sleep(pollInterval);
+                }
+            }
+
+            if (!isProcessed || !finalAssetFromPoll) {
+                appendToLog(`[FEHLER] Asset '${newAssetId}' konnte nach ${maxRetries} Versuchen nicht verarbeitet werden.`, 'error');
+                return null;
+            }
+            
+            if (publishTarget) {
+                if (await jsPublishEntity(targetSpace, envId, 'assets', finalAssetFromPoll.sys.id, finalAssetFromPoll.sys.version)) {
+                    appendToLog(`[ASSET] Asset '${finalAssetFromPoll.sys.id}' erfolgreich veröffentlicht.`);
+                } else {
+                    appendToLog(`[WARNUNG] Veröffentlichung von Asset '${finalAssetFromPoll.sys.id}' fehlgeschlagen.`, 'warning');
+                }
+            }
+            return finalAssetFromPoll;
+        })();
+
+        globalAssetCopyPromises.set(assetId, copyPromise);
+        return await copyPromise;
+    }
+
+    async function getEntryContentType(spaceId, envId, entryId) {
+      const cacheKey = `${spaceId}-${entryId}`;
+      if (entryContentTypeCache[cacheKey]) {
+        return entryContentTypeCache[cacheKey];
+      }
+      const url = `https://api.contentful.com/spaces/${spaceId}/environments/${envId}/entries/${entryId}?select=sys.contentType`;
+      const data = await jsApiRequest(url);
+      if (data && data.sys && data.sys.contentType && data.sys.contentType.sys.id) {
+        const contentTypeId = data.sys.contentType.sys.id;
+        entryContentTypeCache[cacheKey] = contentTypeId;
+        return contentTypeId;
+      }
+      appendToLog(`[WARNUNG] Konnte Content-Typ für Eintrag '${entryId}' im Space '${spaceId}' nicht abrufen.`, 'warning');
+      return null;
+    }
+
+    async function jsCopyEntryRecursive(
+      sourceSpace, targetSpace, envId, entryIdToProcess, publishTarget,
+      allowedChildrenIdsForCurrentEntry,
+      originalRootCopyMode,
+      originalRootSelectedFields,
+      originalRootSelectedLinkedItems,
+      isRootCall,
+      targetIdToUpdate
+    ) {
+      if (globalCopiedEntriesMap[entryIdToProcess]) {
+        appendToLog(`[INFO] Eintrag '${entryIdToProcess}' wurde bereits nach Ziel-ID '${globalCopiedEntriesMap[entryIdToProcess]}' kopiert/gemappt. Überspringe.`);
+        return globalCopiedEntriesMap[entryIdToProcess];
+      }
+      if (targetIdToUpdate) {
+        const logMessage = isRootCall ?
+          `[UPDATE-MODUS] Aktualisiere Ziel-Haupteintrag '${targetIdToUpdate}' mit Quelle '${entryIdToProcess}'.` :
+          `[UPDATE-MODUS] Aktualisiere Ziel-Untereintrag '${targetIdToUpdate}' mit Quelle '${entryIdToProcess}'.`;
+        appendToLog(logMessage, 'action');
+        globalCopiedEntriesMap[entryIdToProcess] = targetIdToUpdate;
+      }
+
+      appendToLog(`[VERARBEITE] Quell-Eintrag: '${entryIdToProcess}'` + (isRootCall ? " (Haupteintrag)" : ""));
+      await sleep(isRootCall ? 50 : 250);
+
+      const sourceEntryUrl = `https://api.contentful.com/spaces/${sourceSpace}/environments/${envId}/entries/${entryIdToProcess}`;
+      const sourceEntry = await jsApiRequest(sourceEntryUrl);
+
+      if (!sourceEntry || !sourceEntry.sys || !sourceEntry.sys.contentType) {
+        appendToLog(`[FEHLER] Quell-Eintrag '${entryIdToProcess}' konnte nicht geladen oder ungültige Struktur.`, 'error');
+        return null;
+      }
+
+      let existingTargetFields = null;
+      let existingTargetEntryForVersion = null;
+      if (targetIdToUpdate) {
+        const existingEntry = await jsApiRequest(`https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/entries/${targetIdToUpdate}`);
+        if (existingEntry) {
+          existingTargetFields = existingEntry.fields;
+          existingTargetEntryForVersion = existingEntry;
+        } else {
+          appendToLog(`[FEHLER] Konnte existierenden Zieleintrag '${targetIdToUpdate}' für den Abgleich nicht laden. Update für diesen Zweig abgebrochen.`, 'error');
+          return null;
+        }
+      }
+
+      const contentTypeId = sourceEntry.sys.contentType.sys.id;
+      const sourceFieldsData = sourceEntry.fields || {};
+      const processedFields = {};
+
+      const shouldPerformTextSwap = contentTypeId !== 'richTextSection';
+      if (!shouldPerformTextSwap) { appendToLog(`[INFO] Eintrag '${entryIdToProcess}' (Typ: ${contentTypeId}). Textersetzung wird übersprungen.`); }
+      appendToLog(`[INFO] Quell-Eintrag '${entryIdToProcess}' (Typ: '${contentTypeId}') abgerufen. Verarbeite Felder...`);
+
+      for (const fieldName in sourceFieldsData) {
+        
+        if (contentTypeId === 'mediaContainer' && fieldName === 'mediaContainerApp') {
+          appendToLog(`[SONDERFALL] Behandle 'mediaContainerApp' Feld für '${entryIdToProcess}'.`, 'action');
+          processedFields[fieldName] = {}; 
+          
+          for (const locale in sourceFieldsData[fieldName]) {
+              const sourceMediaAppData = JSON.parse(JSON.stringify(sourceFieldsData[fieldName][locale]));
+              let newMediaAppData = sourceMediaAppData;
+
+              for (const view of ['mobile', 'tablet', 'desktop']) {
+                  if (newMediaAppData[view] && newMediaAppData[view].assetId) {
+                      const sourceAssetId = newMediaAppData[view].assetId;
+                      appendToLog(`[SONDERFALL] Kopiere Asset '${sourceAssetId}' aus mediaContainerApp.${view}.`);
+                      
+                      const copiedAssetObject = await jsCopyAssetRecursive(sourceSpace, targetSpace, envId, sourceAssetId, publishTarget);
+
+                      if (copiedAssetObject && copiedAssetObject.fields.file && copiedAssetObject.fields.file[locale]) {
+                          const newFileDetails = copiedAssetObject.fields.file[locale];
+                          
+                          newMediaAppData[view].assetId = copiedAssetObject.sys.id;
+                          if (newFileDetails.url) {
+                            newMediaAppData[view].url = newFileDetails.url.startsWith("//") ? newFileDetails.url : `//${newFileDetails.url.split('/').slice(2).join('/')}`;
+                          }
+                          newMediaAppData[view].filename = newFileDetails.fileName;
+                          
+                          if (newFileDetails.details && newFileDetails.details.image) {
+                             newMediaAppData[view].dimensions = {
+                                 width: newFileDetails.details.image.width,
+                                 height: newFileDetails.details.image.height
+                             };
+                          }
+                          if (newFileDetails.details && newFileDetails.details.size) {
+                              newMediaAppData[view].size = {
+                                  unit: 'KB',
+                                  value: parseFloat((newFileDetails.details.size / 1024).toFixed(2))
+                              };
+                          }
+                          appendToLog(`[SONDERFALL] mediaContainerApp.${view} aktualisiert mit neuer Asset ID '${copiedAssetObject.sys.id}'.`, 'success');
+                      } else {
+                          appendToLog(`[SONDERFALL FEHLER] Kopieren von Asset '${sourceAssetId}' für mediaContainerApp.${view} fehlgeschlagen. Entferne Objekt.`, 'error');
+                          delete newMediaAppData[view];
+                      }
+                  }
+              }
+              processedFields[fieldName][locale] = newMediaAppData;
+          }
+          continue;
+        }
+
+        if (isRootCall && originalRootCopyMode === 'manual' && originalRootSelectedFields.length > 0 && !originalRootSelectedFields.includes(fieldName)) {
+          appendToLog(`[INFO] Feld '${fieldName}' wird übersprungen (nicht in manueller Auswahl der Root-Felder).`);
+          continue;
+        }
+        processedFields[fieldName] = {};
+
+        for (const locale in sourceFieldsData[fieldName]) {
+            let currentVal = JSON.parse(JSON.stringify(sourceFieldsData[fieldName][locale]));
+          const isLink = item => item && typeof item === 'object' && item.sys && item.sys.type === 'Link';
+
+          let availableTargetLinksPoolForField = null;
+          const isArrayOfLinks = Array.isArray(currentVal) && currentVal.length > 0 && currentVal.every(isLink);
+
+          if (targetIdToUpdate && isArrayOfLinks) {
+            const targetLinks = existingTargetFields?.[fieldName]?.[locale];
+            if (Array.isArray(targetLinks) && targetLinks.length > 0) {
+              appendToLog(`[UPDATE-REORDER] Feld '${fieldName}': Erstelle Pool aus ${targetLinks.length} Ziel-Links für intelligenten Abgleich.`, 'action');
+              availableTargetLinksPoolForField = await Promise.all(targetLinks.map(async link => ({
+                link,
+                contentType: link.sys.linkType === 'Asset' ? 'Asset' : await getEntryContentType(targetSpace, envId, link.sys.id)
+              })));
+            }
+          }
+
+          if (shouldPerformTextSwap) {
+            if (typeof currentVal === 'string') {
+              const tempPlaceholderForMediaMarkt = '___SATURN_TO_CAMELCASE_MM_SWAP___';
+              const tempPlaceholderFor_mediamarkt = '___saturn_TO_lowercase_mm_SWAP___';
+              currentVal = currentVal.replace(/\bSaturn\b/g, tempPlaceholderForMediaMarkt);
+              currentVal = currentVal.replace(/\bSATURN\b/g, tempPlaceholderForMediaMarkt);
+              currentVal = currentVal.replace(/\bwww.saturn.de\b/g, tempPlaceholderFor_mediamarkt);
+              currentVal = currentVal.replace(/\bMediaMarkt\b/g, 'SATURN');
+              currentVal = currentVal.replace(/\bMediamarkt\b/g, 'SATURN');
+              currentVal = currentVal.replace(/\bwww.mediamarkt.de\b/g, 'www.saturn.de');
+              currentVal = currentVal.replace(new RegExp(tempPlaceholderForMediaMarkt, 'g'), 'MediaMarkt');
+              currentVal = currentVal.replace(new RegExp(tempPlaceholderFor_mediamarkt, 'g'), 'www.mediamarkt.de');
+            } else if (currentVal && currentVal.nodeType === 'document' && currentVal.content) {
+              fixRichTextDataRecursiveJS(currentVal);
+              replaceTextInRichText(currentVal);
+            }
+          }
+
+          if (fieldName === 'contentGrid' && typeof currentVal === 'object' && currentVal !== null) {
+            appendToLog(`[INFO] Spezielles 'contentGrid'-Feld gefunden. Starte benutzerdefinierte Link-Verarbeitung.`, 'info');
+            await processCustomGridLinksRecursive(currentVal, sourceSpace, targetSpace, envId, publishTarget);
+          }
+
+          const processLink = async (sourceLinkItem, index) => {
+            if (!isLink(sourceLinkItem)) return sourceLinkItem;
+
+            const linkType = sourceLinkItem.sys.linkType;
+            const linkedSourceId = sourceLinkItem.sys.id;
+            let nextAllowedChildrenForThisLink = null;
+
+            if (isRootCall) {
+              if (originalRootCopyMode === 'root_only_no_links') return null;
+              if (originalRootCopyMode === 'manual') {
+                if (originalRootSelectedLinkedItems.length > 0 && !originalRootSelectedLinkedItems.includes(linkedSourceId)) {
+                  appendToLog(`[INFO] Verlinktes Element '${linkedSourceId}' (L1) wird übersprungen (nicht in Auswahl).`); return null;
+                }
+                if (userSelections.linkedItemChildrenSelections.hasOwnProperty(linkedSourceId)) {
+                  nextAllowedChildrenForThisLink = userSelections.linkedItemChildrenSelections[linkedSourceId];
+                }
+              }
+            } else {
+              if (allowedChildrenIdsForCurrentEntry !== null) {
+                if (!allowedChildrenIdsForCurrentEntry.includes(linkedSourceId)) {
+                  appendToLog(`[INFO] Unter-Verknüpfung '${linkedSourceId}' wird übersprungen (nicht in Auswahl).`); return null;
+                }
+              }
+            }
+
+            let linkedTargetId = null;
+            await sleep(100);
+
+            if (linkType === 'Entry') {
+              let childTargetIdToUpdate = null;
+
+              if (availableTargetLinksPoolForField) {
+                const sourceChildCt = await getEntryContentType(sourceSpace, envId, linkedSourceId);
+                const matchIndex = availableTargetLinksPoolForField.findIndex(t => t.contentType === sourceChildCt);
+                if (matchIndex !== -1) {
+                  const matchedTarget = availableTargetLinksPoolForField[matchIndex];
+                  childTargetIdToUpdate = matchedTarget.link.sys.id;
+                  availableTargetLinksPoolForField.splice(matchIndex, 1);
+                  appendToLog(`[UPDATE-REORDER] Match gefunden: Quelle '${linkedSourceId}' => Ziel '${childTargetIdToUpdate}'.`, 'action');
+                } else {
+                  appendToLog(`[UPDATE-REORDER] Kein Match für '${linkedSourceId}' (Typ: ${sourceChildCt}) im Pool gefunden. Erstelle neu.`, 'info');
+                }
+              } else if (existingTargetFields) {
+                const targetFieldValue = existingTargetFields[fieldName]?.[locale];
+                const potentialTargetLink = Array.isArray(targetFieldValue) ? targetFieldValue[index] : (index === 0 ? targetFieldValue : null);
+                if (isLink(potentialTargetLink) && potentialTargetLink.sys.linkType === 'Entry') {
+                  const sourceChildCt = await getEntryContentType(sourceSpace, envId, linkedSourceId);
+                  const targetChildCt = await getEntryContentType(targetSpace, envId, potentialTargetLink.sys.id);
+                  if (sourceChildCt && sourceChildCt === targetChildCt) {
+                    childTargetIdToUpdate = potentialTargetLink.sys.id;
+                    appendToLog(`[UPDATE-MATCH] Index-basiertes Match: Quelle '${linkedSourceId}' => Ziel '${childTargetIdToUpdate}'.`, 'action');
+                  } else {
+                    appendToLog(`[UPDATE-MISMATCH] Typen für Index ${index} in Feld '${fieldName}' stimmen nicht überein (Quelle: ${sourceChildCt}, Ziel: ${targetChildCt}). Erstelle neu.`, 'warning');
+                  }
+                }
+              }
+
+              linkedTargetId = await jsCopyEntryRecursive(sourceSpace, targetSpace, envId, linkedSourceId, publishTarget, nextAllowedChildrenForThisLink, originalRootCopyMode, originalRootSelectedFields, originalRootSelectedLinkedItems, false, childTargetIdToUpdate);
+            } else if (linkType === 'Asset') {
+              const linkedTargetAsset = await jsCopyAssetRecursive(sourceSpace, targetSpace, envId, linkedSourceId, publishTarget);
+              linkedTargetId = linkedTargetAsset ? linkedTargetAsset.sys.id : null;
+            }
+
+            if (linkedTargetId) return { sys: { type: 'Link', linkType: linkType, id: linkedTargetId } };
+            else { appendToLog(`[WARNUNG] Konnte Link für '${linkedSourceId}' (Typ: ${linkType}) nicht auflösen. Link wird entfernt.`, 'warning'); return null; }
+          };
+
+          if (Array.isArray(currentVal)) {
+            const newLinksArray = [];
+            for (let i = 0; i < currentVal.length; i++) {
+              const processedLinkItem = await processLink(currentVal[i], i);
+              if (processedLinkItem) newLinksArray.push(processedLinkItem);
+            }
+            currentVal = newLinksArray;
+          } else {
+            currentVal = await processLink(currentVal, 0);
+          }
+
+          if (currentVal !== null) processedFields[fieldName][locale] = currentVal;
+        }
+        if (Object.keys(processedFields[fieldName]).length === 0) delete processedFields[fieldName];
+      }
+
+      let finalTargetEntryId = null;
+      let finalTargetEntryVersion = null;
+
+      if (targetIdToUpdate) {
+        appendToLog(`[AKTION] Sende UPDATE-Anfrage für Ziel-Eintrag '${targetIdToUpdate}'.`);
+        const targetEntryUrl = `https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/entries/${targetIdToUpdate}`;
+        const updatePayload = { fields: processedFields };
+        const updatedEntry = await jsApiRequest(targetEntryUrl, 'PUT', updatePayload, { 'X-Contentful-Version': existingTargetEntryForVersion.sys.version, 'X-Contentful-Content-Type': contentTypeId });
+        if (updatedEntry && updatedEntry.sys) {
+          finalTargetEntryId = updatedEntry.sys.id;
+          finalTargetEntryVersion = updatedEntry.sys.version;
+          appendToLog(`[ERFOLG] Ziel-Eintrag '${finalTargetEntryId}' erfolgreich aktualisiert.`);
+        } else {
+          appendToLog(`[FEHLER] Update für Ziel-Eintrag '${targetIdToUpdate}' fehlgeschlagen.`, 'error');
+          return null;
+        }
+      } else {
+        const targetCreateUrl = `https://api.contentful.com/spaces/${targetSpace}/environments/${envId}/entries`;
+        const newEntryPayload = { fields: Object.keys(processedFields).length > 0 ? processedFields : {} };
+        const newEntry = await jsApiRequest(targetCreateUrl, 'POST', newEntryPayload, { 'X-Contentful-Content-Type': contentTypeId });
+        if (newEntry && newEntry.sys && newEntry.sys.id) {
+          finalTargetEntryId = newEntry.sys.id;
+          finalTargetEntryVersion = newEntry.sys.version;
+          appendToLog(`[ERFOLG] Eintrag im Ziel erstellt: ID '${finalTargetEntryId}' (von Quelle '${entryIdToProcess}').`);
+          globalCopiedEntriesMap[entryIdToProcess] = finalTargetEntryId;
+        } else {
+          appendToLog(`[FEHLER] Eintrag für Quelle '${entryIdToProcess}' konnte im Ziel nicht erstellt werden.`, 'error');
+          return null;
+        }
+      }
+
+      if (publishTarget && sourceEntry.sys.publishedAt && finalTargetEntryId && finalTargetEntryVersion) {
+        if (await jsPublishEntity(targetSpace, envId, 'entries', finalTargetEntryId, finalTargetEntryVersion)) appendToLog(`[INFO] Ziel-Eintrag '${finalTargetEntryId}' erfolgreich veröffentlicht.`);
+        else appendToLog(`[WARNUNG] Fehler beim Veröffentlichen von '${finalTargetEntryId}'.`, 'warning');
+      } else {
+        appendToLog(`[INFO] Ziel-Eintrag '${finalTargetEntryId}' wird nicht automatisch veröffentlicht.`);
+      }
+
+      // ########## KORREKTUR ##########
+      // Die Bedingung 'isRootCall' wurde entfernt.
+      // Jetzt werden geplante Aktionen für ALLE kopierten Einträge (auch Unterelemente)
+      // übernommen, sofern die Option im UI aktiviert ist.
+      if (copySchedulesCheck.checked && finalTargetEntryId) {
+        await jsCopyScheduledActions(sourceSpace, targetSpace, envId, entryIdToProcess, finalTargetEntryId);
+      }
+
+      return finalTargetEntryId;
+    }
+
+    async function uiHandleTokenValidation() {
+      currentCMAtoken = accessTokenInput.value.trim();
+      if (!currentCMAtoken) { tokenStatus.textContent = 'Bitte Access Token eingeben.'; tokenStatus.className = 'form-text mt-1 text-danger'; updateUIState(); return; }
+      showLoader(tokenLoader, true); validateTokenBtn.disabled = true;
+      tokenStatus.textContent = 'Prüfe Token und lade Spaces...'; tokenStatus.className = 'form-text mt-1 text-primary'; updateUIState();
+      const data = await jsApiRequest("https://api.contentful.com/spaces");
+      showLoader(tokenLoader, false); validateTokenBtn.disabled = false;
+      if (data && data.items) {
+        currentSpaces = data.items;
+        tokenStatus.textContent = 'Token gültig. Spaces geladen.'; tokenStatus.className = 'form-text mt-1 text-success';
+        populateSpaceSelects(data.items);
+        setStepStatus(1, 'completed');
+        openAccordionStep(2);
+        updateUIState();
+        if (sourceSpaceSelect.options.length > 1 && sourceSpaceSelect.value) { await uiFetchContentTypes(sourceSpaceSelect.value); await uiPerformEntrySearch(true); }
+        if (rememberTokenCheck.checked) saveToken(currentCMAtoken);
+      } else {
+        tokenStatus.textContent = `Fehler: Token ungültig oder Spaces konnten nicht geladen werden.`; tokenStatus.className = 'form-text mt-1 text-danger';
+        appendToLog(`Token-Validierung fehlgeschlagen.`, 'error');
+        localStorage.removeItem(TOKEN_STORAGE_KEY); accessTokenInput.value = '';
+        initializeUi();
+        updateUIState();
+      }
+    }
+
+    async function uiProcessEntryIdsInput() {
+      const ids = getEntryIds(); currentBatchContentType = null; targetEntryToUpdateId = null;
+      targetEntrySelectionSection.classList.add('d-none'); selectedTargetEntryDisplay.classList.add('d-none');
+      if (ids.length === 0) { entryNameDisplay.textContent = ''; updateUIState(); return; }
+      showLoader(entryLoader, true); entryNameDisplay.className = 'form-text mt-1';
+      if (ids.length === 1) { await uiFetchEntryNameAndSetContentType(ids[0]); }
+      else {
+        entryNameDisplay.textContent = `Prüfe ${ids.length} Einträge auf gleichen Typ...`;
+        let allContentTypes = []; let allRequestsSuccessful = true;
+        for (const id of ids) {
+          if (id === 'undefined') { allContentTypes.push(null); allRequestsSuccessful = false; continue; }
+          await sleep(150);
+          const data = await jsApiRequest(`https://api.contentful.com/spaces/${sourceSpaceSelect.value}/environments/master/entries/${id}`);
+          if (data && data.sys && data.sys.contentType) {
+              const contentTypeId = data.sys.contentType.sys.id;
+              allContentTypes.push(contentTypeId);
+              const displayContentTypeName = getContentTypeDisplayName(contentTypeId);
+              let entryName = null;
+              if (data.fields.documentName && data.fields.documentName['de-DE']) entryName = data.fields.documentName['de-DE'];
+              else if (data.fields.name && data.fields.name['de-DE']) entryName = data.fields.name['de-DE'];
+              else if (data.fields.title && data.fields.title['de-DE']) entryName = data.fields.title['de-DE'];
+              else { for (const fieldKey in data.fields) { if (data.fields[fieldKey] && data.fields[fieldKey]['de-DE'] && typeof data.fields[fieldKey]['de-DE'] === 'string' && data.fields[fieldKey]['de-DE'].trim() !== '') { entryName = data.fields[fieldKey]['de-DE']; break; } } }
+              entryInfoCache[id] = { name: entryName || id, type: displayContentTypeName };
+          } else { allContentTypes.push(null); allRequestsSuccessful = false; break; }
+        }
+        if (allRequestsSuccessful && allContentTypes.length > 0 && allContentTypes.every(ct => ct === allContentTypes[0] && ct !== null)) {
+          currentBatchContentType = allContentTypes[0];
+          const displayContentTypeName = getContentTypeDisplayName(currentBatchContentType) || currentBatchContentType;
+          entryNameDisplay.textContent = `${ids.length} Einträge vom Typ '${displayContentTypeName}'. Manuelle Auswahl möglich.`;
+          entryNameDisplay.className = 'form-text mt-1 text-info';
+        } else {
+          entryNameDisplay.textContent = `${ids.length} Einträge (unterschiedliche Typen oder Fehler). Manuelle Auswahl deaktiviert.`;
+          entryNameDisplay.className = 'form-text mt-1 text-warning'; document.getElementById('copyModeAll').checked = true;
+        }
+        updateUIState();
+      }
+      showLoader(entryLoader, false);
+    }
+
+    async function executeCopyProcess() {
+      showLoader(copyLoader, true);
+      confirmCopyBtn.disabled = true;
+      const sourceSpaceId = sourceSpaceSelect.value; const targetSpaceId = targetSpaceSelect.value;
+      const entryIdList = getEntryIds(); const envId = 'master'; const publishTarget = publishTargetEntriesCheck.checked;
+      let selectedRootCopyMode = document.querySelector('input[name="copyMode"]:checked').value;
+      const isUpdateMode = actionUpdateExistingRadio.checked && targetEntryToUpdateId;
+      
+      globalCopiedEntriesMap = {};
+      globalAssetCopyPromises = new Map();
+      entryContentTypeCache = {};
+
+      appendToLog(`Bestätigung erhalten. Starte Vorgang für ${entryIdList.length} Haupteintrag/-einträge...`, 'info');
+      
+      let allEntriesSuccessfullyCopied = true; const allTargetRootEntryIds = {};
+      try {
+        for (const entryId of entryIdList) {
+          if (entryId === 'undefined' || !entryId) continue;
+          appendToLog(`--- [BATCH] Verarbeite Haupteintrag: ${entryId} ---`, 'process');
+          let effectiveRootCopyModeForThisEntry = selectedRootCopyMode;
+          let rootFieldsToUse = userSelections.rootFields; let rootLinkedItemsToUse = userSelections.linkedItems;
+          if (selectedRootCopyMode === 'all' || (selectedRootCopyMode === 'manual' && entryIdList.length > 1 && !currentBatchContentType)) {
+           rootFieldsToUse = []; rootLinkedItemsToUse = [];
+           if (selectedRootCopyMode === 'manual') effectiveRootCopyModeForThisEntry = 'all';
+          }
+          const targetRootEntryId = await jsCopyEntryRecursive(sourceSpaceId, targetSpaceId, envId, entryId, publishTarget, null, effectiveRootCopyModeForThisEntry, rootFieldsToUse, rootLinkedItemsToUse, true, isUpdateMode ? targetEntryToUpdateId : null);
+          if (targetRootEntryId) { allTargetRootEntryIds[entryId] = targetRootEntryId; } else { allEntriesSuccessfullyCopied = false; }
+        }
+        const successfullyCopiedCount = Object.keys(allTargetRootEntryIds).length;
+        const attemptedValidRoots = entryIdList.filter(id => id && id !== 'undefined').length;
+        if (allEntriesSuccessfullyCopied && successfullyCopiedCount === attemptedValidRoots && attemptedValidRoots > 0) { appendToLog(`${successfullyCopiedCount} von ${attemptedValidRoots} Haupteintrag/-einträgen wurden erfolgreich verarbeitet.`, 'success'); }
+        else if (successfullyCopiedCount > 0) { appendToLog(`Einige Einträge konnten nicht vollständig verarbeitet werden. (${successfullyCopiedCount}/${attemptedValidRoots} Haupteinträge erfolgreich).`, 'warning'); }
+        else if (attemptedValidRoots > 0) { appendToLog(`Fehler: Keiner der ${attemptedValidRoots} angeforderten Haupteinträge konnte verarbeitet werden.`, 'error'); }
+        else { appendToLog(`Keine gültigen Haupteinträge zum Verarbeiten vorhanden.`, 'warning'); }
+      } catch (error) { appendToLog(`[FATAL] Ein unerwarteter Fehler ist aufgetreten: ${error.message}`, 'error'); console.error("Fehler im Vorgang:", error); }
+      finally {
+        showLoader(copyLoader, false);
+        confirmCopyBtn.disabled = false;
+        updateUIState();
+      }
+    }
+
+    async function uiPerformTargetEntrySearch(isNewSearch = false) {
+      const spaceId = targetSpaceSelect.value;
+      const query = targetEntrySearchInput.value.trim();
+      const contentType = currentBatchContentType;
+
+      if (!currentCMAtoken || !spaceId) {
+        appendToLog('Ziel-Space nicht ausgewählt.', 'error'); return;
+      }
+      if (!contentType) {
+        appendToLog('Content-Typ des Quelleintrags unbekannt. Suche im Ziel nicht möglich.', 'error'); return;
+      }
+
+      showLoader(targetSearchLoader, true);
+      if (isNewSearch) {
+        targetSearchResultsContainer.innerHTML = '<p class="text-muted p-2">Suche im Ziel-Space...</p>';
+      }
+      targetSearchResultsContainer.classList.remove('d-none');
+
+      let searchUrl = `https://api.contentful.com/spaces/${spaceId}/environments/master/entries?limit=100&content_type=${contentType}`;
+      if (query) searchUrl += `&query=${encodeURIComponent(query)}`;
+
+      const data = await jsApiRequest(searchUrl);
+      showLoader(targetSearchLoader, false);
+
+      if (data && data.items) {
+        const activeEntries = data.items.filter(entry => entry.sys.archivedVersion === undefined);
+        appendToLog(`Suche im Ziel ergab ${data.items.length} Einträge, davon ${activeEntries.length} aktiv (nicht archiviert).`, 'info');
+        renderTargetSearchResultsDOM(activeEntries);
+      } else {
+        targetSearchResultsContainer.innerHTML = `<p class="text-danger p-2">Fehler bei der Suche im Ziel-Space.</p>`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initializeUi();
+      userSelections = { rootFields: [], linkedItems: [], linkedItemChildrenSelections: {} };
+      const savedToken = loadToken();
+      if (savedToken) { accessTokenInput.value = savedToken; rememberTokenCheck.checked = true; appendToLog('Gespeicherten Token gefunden. Validiere...', 'info'); await uiHandleTokenValidation(); }
+      validateTokenBtn.addEventListener('click', uiHandleTokenValidation);
+      updateDynamicSummary(); // Initialize summary panel
+    });
+
+    [sourceSpaceSelect, targetSpaceSelect].forEach(el => el.addEventListener('change', async () => {
+      clearTimeout(entrySearchTimeout);
+      clearTimeout(contentTypeSearchTimeout);
+      await uiFetchContentTypes(sourceSpaceSelect.value);
+      currentSearchPage = 1;
+      await uiPerformEntrySearch(true);
+      if (getEntryIds().length > 0) uiProcessEntryIdsInput();
+      updateUIState();
+    }));
+
+    async function uiFetchEntryNameAndSetContentType(singleEntryId) {
+      const spaceId = sourceSpaceSelect.value;
+      if (!currentCMAtoken || !spaceId || !singleEntryId || singleEntryId === 'undefined') { entryNameDisplay.textContent = ''; updateUIState(); return; }
+      showLoader(entryLoader, true);
+      entryNameDisplay.textContent = 'Lade Eintragsname...'; entryNameDisplay.className = 'form-text mt-1';
+      const url = `https://api.contentful.com/spaces/${spaceId}/environments/master/entries/${singleEntryId}`;
+      const data = await jsApiRequest(url);
+      showLoader(entryLoader, false);
+      if (data && data.fields && data.sys && data.sys.contentType) {
+        const contentTypeId = data.sys.contentType.sys.id;
+        const displayContentTypeName = getContentTypeDisplayName(contentTypeId); let entryName = null;
+        if (data.fields.documentName && data.fields.documentName['de-DE']) entryName = data.fields.documentName['de-DE'];
+        else if (data.fields.name && data.fields.name['de-DE']) entryName = data.fields.name['de-DE'];
+        else if (data.fields.title && data.fields.title['de-DE']) entryName = data.fields.title['de-DE'];
+        else { for (const fieldKey in data.fields) { if (data.fields[fieldKey] && data.fields[fieldKey]['de-DE'] && typeof data.fields[fieldKey]['de-DE'] === 'string' && data.fields[fieldKey]['de-DE'].trim() !== '') { entryName = data.fields[fieldKey]['de-DE']; break; } } }
+        entryInfoCache[singleEntryId] = { name: entryName || singleEntryId, type: displayContentTypeName }; // Cache name and type
+        if (entryName) { entryNameDisplay.textContent = `Quelldokument: ${entryName} (Typ: ${displayContentTypeName})`; entryNameDisplay.className = 'form-text mt-1 text-success'; }
+        else { entryNameDisplay.textContent = `Eintrag (ID: ${singleEntryId}, Typ: ${displayContentTypeName}) gefunden, aber kein Standard-Namensfeld.`; entryNameDisplay.className = 'form-text mt-1 text-warning'; }
+        currentBatchContentType = contentTypeId; updateUIState();
+      } else {
+        currentBatchContentType = null; entryNameDisplay.textContent = `Fehler: Eintrag ${singleEntryId} nicht gefunden oder ungültige Daten.`;
+        entryNameDisplay.className = 'form-text mt-1 text-danger'; updateUIState();
+      }
+    }
+
+    confirmCopyBtn.addEventListener('click', executeCopyProcess);
+
+    let processEntryIdsTimeout;
+    entryIdsInput.addEventListener('input', () => {
+      clearTimeout(processEntryIdsTimeout); entryNameDisplay.textContent = ''; currentBatchContentType = null; updateUIState();
+      const ids = getEntryIds(); updateSearchResultsAddButtonStates();
+      if (ids.length === 0 || !sourceSpaceSelect.value) { return; }
+      processEntryIdsTimeout = setTimeout(() => { uiProcessEntryIdsInput(); updateSearchResultsAddButtonStates(); }, SEARCH_DEBOUNCE_MS);
+    });
+
+    document.querySelectorAll('input[name="targetAction"]').forEach(radio => {
+      radio.addEventListener('change', async function() {
+        if (this.value === 'update') {
+          targetEntrySelectionSection.classList.remove('d-none'); await uiPerformTargetEntrySearch(true);
+        } else { targetEntrySelectionSection.classList.add('d-none'); targetEntryToUpdateId = null; }
+        updateUIState();
+      });
+    });
+
+    searchTargetEntryBtn.addEventListener('click', () => { uiPerformTargetEntrySearch(true); });
+    targetEntrySearchInput.addEventListener('input', () => { clearTimeout(entrySearchTimeout); entrySearchTimeout = setTimeout(() => { uiPerformTargetEntrySearch(true); }, SEARCH_DEBOUNCE_MS); });
+
+    function renderTargetSearchResultsDOM(results) {
+      targetSearchResultsContainer.innerHTML = '';
+      if (results.length === 0) {
+        targetSearchResultsContainer.innerHTML = '<p class="text-muted p-2">Keine passenden aktiven Einträge im Ziel-Space gefunden.</p>';
+        return;
+      }
+      const ul = document.createElement('ul');
+      ul.className = 'list-group';
+      results.forEach(entry => {
+        const li = document.createElement('li');
+        li.className = `list-group-item d-flex justify-content-between align-items-center`;
+
+        const entryInfoDiv = document.createElement('div');
+        const nameSmall = document.createElement('small');
+        nameSmall.className = 'fw-bold';
+
+        let entryName = entry.sys.id;
+        if (entry.fields) {
+          if (entry.fields.documentName && entry.fields.documentName['de-DE']) entryName = entry.fields.documentName['de-DE'];
+          else if (entry.fields.name && entry.fields.name['de-DE']) entryName = entry.fields.name['de-DE'];
+          else if (entry.fields.title && entry.fields.title['de-DE']) entryName = entry.fields.title['de-DE'];
+          else {
+            for (const fieldKey in entry.fields) {
+              if (entry.fields[fieldKey] && typeof entry.fields[fieldKey]['de-DE'] === 'string' && entry.fields[fieldKey]['de-DE'].trim() !== '') {
+                entryName = entry.fields[fieldKey]['de-DE'];
+                break;
+              }
+            }
+          }
+        }
+        nameSmall.textContent = entryName.length > 50 ? (entryName.substring(0, 50) + "...") : (entryName || 'Unbenannter Eintrag');
+
+        const idTypeSmall = document.createElement('small');
+        idTypeSmall.className = 'text-muted d-block';
+        const contentTypeId = entry.sys.contentType ? entry.sys.contentType.sys.id : 'N/A';
+        const displayContentTypeName = getContentTypeDisplayName(contentTypeId);
+        idTypeSmall.innerHTML = `<small>ID: ${entry.sys.id} <span class="badge text-bg-secondary fw-normal flex-shrink-0">${displayContentTypeName}</small></span>`;
+
+        entryInfoDiv.appendChild(nameSmall);
+        entryInfoDiv.appendChild(idTypeSmall);
+
+        const selectButton = document.createElement('button');
+        selectButton.className = 'btn btn-sm btn-outline-primary';
+        selectButton.textContent = 'Auswählen';
+        selectButton.dataset.id = entry.sys.id;
+        selectButton.dataset.name = entryName;
+
+        selectButton.addEventListener('click', function() {
+          targetEntryToUpdateId = this.dataset.id;
+          targetEntryToUpdateName = this.dataset.name;
+          appendToLog(`Zieleintrag '${targetEntryToUpdateName}' (ID: ${targetEntryToUpdateId}) für Update ausgewählt.`, 'success');
+
+          selectedTargetEntryDisplay.className = 'alert alert-info d-flex justify-content-between align-items-center p-2';
+          const displayName = targetEntryToUpdateName.length > 60 ? targetEntryToUpdateName.substring(0, 60) + '...' : (targetEntryToUpdateName || 'Unbenannter Eintrag');
+          selectedTargetEntryDisplay.innerHTML = `
+              <div class="flex-grow-1">
+                  <span class="small text-muted" style="font-size: 0.8em;">Aktualisiere folgendes Element:</span>
+                  <div class="fw-bold">${displayName}</div>
+              </div>
+              <button type="button" class="btn-close ms-2" id="removeSelectedTargetEntryBtn" aria-label="Auswahl aufheben"></button>
+          `;
+          selectedTargetEntryDisplay.classList.remove('d-none');
+
+          targetEntrySearchInput.parentElement.classList.add('d-none');
+          targetSearchResultsContainer.innerHTML = '';
+          targetSearchResultsContainer.classList.add('d-none');
+
+          document.getElementById('removeSelectedTargetEntryBtn').addEventListener('click', () => {
+              targetEntryToUpdateId = null;
+              targetEntryToUpdateName = '';
+              selectedTargetEntryDisplay.classList.add('d-none');
+              targetEntrySearchInput.parentElement.classList.remove('d-none');
+              targetEntrySearchInput.value = '';
+              appendToLog('Auswahl des Zieleintrags wurde aufgehoben.', 'info');
+              updateUIState();
+          }, { once: true });
+          updateUIState();
+        });
+
+        li.appendChild(entryInfoDiv);
+        li.appendChild(selectButton);
+        ul.appendChild(li);
+      });
+      targetSearchResultsContainer.appendChild(ul);
+    }
+
+    document.querySelectorAll('input[name="copyMode"], #publishTargetEntriesCheck, #copySchedulesCheck, input[name="targetAction"]').forEach(el => {
+      el.addEventListener('change', function() { updateUIState(); });
+    });
+
+    async function uiFetchContentTypes(spaceId) {
+      fetchedContentTypesList = [];
+      contentTypeFilterMenu.innerHTML = '';
+      contentTypeFilterInput.disabled = true;
+
+      if (!currentCMAtoken || !spaceId) return;
+
+      const allTypesItem = document.createElement('a');
+      allTypesItem.className = 'dropdown-item';
+      allTypesItem.href = '#';
+      allTypesItem.textContent = 'Alle Typen';
+      allTypesItem.dataset.value = '';
+      allTypesItem.addEventListener('click', (e) => {
+        e.preventDefault();
+        contentTypeFilterInput.value = 'Alle Typen';
+        contentTypeFilterValue.value = '';
+        clearTimeout(contentTypeSearchTimeout);
+        contentTypeSearchTimeout = setTimeout(() => {
+          uiPerformEntrySearch(true);
+        }, SEARCH_DEBOUNCE_MS);
+      });
+      contentTypeFilterMenu.appendChild(allTypesItem);
+
+      const url = `https://api.contentful.com/spaces/${spaceId}/environments/master/content_types?limit=200`;
+      const data = await jsApiRequest(url);
+
+      contentTypeFilterInput.disabled = false;
+
+      if (data && data.items) {
+        let allFetchedTypes = data.items.map(ct => ({
+          id: ct.sys.id,
+          name: ct.name
+        }));
+
+        if (!allFetchedTypes.some(ct => ct.id === 'cmsProductPage')) {
+          allFetchedTypes.push({ id: 'cmsProductPage', name: 'PDP Product Page' });
+        }
+        if (!allFetchedTypes.some(ct => ct.id === 'teasercollection')) {
+          allFetchedTypes.push({ id: 'teasercollection', name: 'Home Teaser Carousel Collection Timing' });
+        }
+
+        allFetchedTypes = allFetchedTypes.map(ct => {
+          let displayName = ct.name;
+          if (ct.id === 'cmsProductPage' && !ct.name.toLowerCase().includes('product page')) displayName = `PDP Product Page`;
+          if (ct.id === 'teasercollection' && !ct.name.toLowerCase().includes('teaser')) displayName = 'Home Teaser Carousel Collection Timing';
+          return { ...ct, displayName };
+        }).sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+        fetchedContentTypesList = allFetchedTypes.map(ct => ({id: ct.id, name: ct.displayName, originalName: ct.name}));
+
+        allFetchedTypes.forEach(ct => {
+          const item = document.createElement('a');
+          item.className = 'dropdown-item';
+          item.href = '#';
+          item.textContent = ct.displayName;
+          item.dataset.value = ct.id;
+
+          item.addEventListener('click', (e) => {
+            e.preventDefault();
+            contentTypeFilterInput.value = ct.displayName;
+            contentTypeFilterValue.value = ct.id;
+            clearTimeout(contentTypeSearchTimeout);
+            contentTypeSearchTimeout = setTimeout(() => {
+              uiPerformEntrySearch(true);
+            }, SEARCH_DEBOUNCE_MS);
+          });
+          contentTypeFilterMenu.appendChild(item);
+        });
+      } else {
+        appendToLog('Fehler beim Laden der Content-Typen.', 'error');
+        const errorItem = document.createElement('span');
+        errorItem.className = 'dropdown-item text-danger';
+        errorItem.textContent = 'Fehler beim Laden';
+        contentTypeFilterMenu.appendChild(errorItem);
+      }
+    }
+
+    contentTypeFilterInput.addEventListener('input', () => {
+      clearTimeout(contentTypeSearchTimeout);
+      const filterText = contentTypeFilterInput.value.toLowerCase();
+      const items = contentTypeFilterMenu.querySelectorAll('.dropdown-item');
+
+      const currentSelection = Array.from(items).find(item => item.textContent === contentTypeFilterInput.value);
+      if (!currentSelection) {
+        if (contentTypeFilterValue.value !== '') {
+          contentTypeFilterValue.value = '';
+          contentTypeSearchTimeout = setTimeout(() => {
+            uiPerformEntrySearch(true);
+          }, SEARCH_DEBOUNCE_MS);
+        }
+      }
+
+      items.forEach(item => {
+        const itemText = item.textContent.toLowerCase();
+        if (itemText.includes(filterText)) {
+          item.style.display = 'block';
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    });
+
+    async function uiPerformEntrySearch(isNewSearch = false) {
+      const spaceId = sourceSpaceSelect.value;
+      const query = entrySearchInput.value.trim();
+      const contentType = contentTypeFilterValue.value;
+      if (!currentCMAtoken || !spaceId) { return; }
+      if (!isNewSearch && isSearchOpInProgress) return;
+      isSearchOpInProgress = true;
+      showLoader(searchLoader, isNewSearch);
+      if (isNewSearch) {
+        currentSearchPage = 1;
+        actualResultsList.innerHTML = '<li class="list-group-item text-muted">Suche läuft...</li>';
+        paginationControlsDiv.classList.add('d-none');
+      } else {
+        prevPageBtnEl.disabled = true; nextPageBtnEl.disabled = true;
+      }
+      searchResultsContainer.classList.remove('d-none');
+      let searchUrl = `https://api.contentful.com/spaces/${spaceId}/environments/master/entries?limit=${RESULTS_PER_PAGE}&skip=${(currentSearchPage - 1) * RESULTS_PER_PAGE}`;
+      if (query) searchUrl += `&query=${encodeURIComponent(query)}`;
+      if (contentType) searchUrl += `&content_type=${contentType}`;
+      if (!query && !contentType) searchUrl += `&order=-sys.updatedAt`;
+      const data = await jsApiRequest(searchUrl);
+      isSearchOpInProgress = false; showLoader(searchLoader, false);
+      if (data && data.items) {
+        if (isNewSearch) actualResultsList.innerHTML = '';
+        renderSearchResultsDOM(data.items);
+        totalSearchResults = data.total || 0;
+        updatePaginationControls();
+      } else {
+        actualResultsList.innerHTML = `<li class="list-group-item text-danger">Fehler bei der Suche.</li>`;
+        paginationControlsDiv.classList.add('d-none');
+      }
+    }
+
+    entrySearchInput.addEventListener('input', () => { clearTimeout(entrySearchTimeout); entrySearchTimeout = setTimeout(() => { uiPerformEntrySearch(true); }, SEARCH_DEBOUNCE_MS); });
+    searchEntryBtn.addEventListener('click', () => { clearTimeout(entrySearchTimeout); uiPerformEntrySearch(true); });
+    prevPageBtnEl.addEventListener('click', () => { if (currentSearchPage > 1 && !isSearchOpInProgress) { currentSearchPage--; uiPerformEntrySearch(); }});
+    nextPageBtnEl.addEventListener('click', () => { const totalPages = Math.ceil(totalSearchResults / RESULTS_PER_PAGE); if (currentSearchPage < totalPages && !isSearchOpInProgress) { currentSearchPage++; uiPerformEntrySearch(); }});
+
+    configureSelectionBtn.addEventListener('click', async () => {
+      const spaceId = sourceSpaceSelect.value; const ids = getEntryIds(); const entryIdForStructure = ids.length > 0 ? ids[0] : null;
+      if (!currentCMAtoken || !spaceId || !entryIdForStructure || entryIdForStructure === 'undefined') { return; }
+      const displayContentTypeName = getContentTypeDisplayName(currentBatchContentType) || currentBatchContentType;
+      modalEntryName.textContent = `Konfiguriere Kopie für: ${ids.length === 1 ? (entryNameDisplay.textContent.replace('Quelldokument: ','').replace(/\(Typ: .*\)/,'').trim() || entryIdForStructure) : `${ids.length} Einträge vom Typ ${displayContentTypeName}` }`;
+      showLoader(modalLoader, true); modalError.classList.add('d-none'); rootFieldsCheckboxes.innerHTML = ''; linkedItemsCheckboxes.innerHTML = 'Lade Details...'; manualSelectionModal.show();
+      const entryStructureUrl = `https://api.contentful.com/spaces/${spaceId}/environments/master/entries/${entryIdForStructure}`;
+      const entryDataForFields = await jsApiRequest(entryStructureUrl);
+      if (entryDataForFields && entryDataForFields.sys && entryDataForFields.sys.contentType) {
+        const contentTypeId = entryDataForFields.sys.contentType.sys.id;
+        const ctData = await jsApiRequest(`https://api.contentful.com/spaces/${spaceId}/environments/master/content_types/${contentTypeId}`);
+        const fieldsForSel = [];
+        if (ctData && ctData.fields) { ctData.fields.forEach(f => { if (entryDataForFields.fields[f.id]) fieldsForSel.push({ id: f.id, name: f.name }) }); }
+        else if (entryDataForFields.fields) { Object.keys(entryDataForFields.fields).forEach(id => fieldsForSel.push({ id: id, name: id })); }
+        const processedL1LinkedIds = new Set(); let allL1LinkedItemsForSel = [];
+        for (const currentRootId of ids) {
+          if (currentRootId === 'undefined') continue;
+          const entryData = await jsApiRequest(`https://api.contentful.com/spaces/${spaceId}/environments/master/entries/${currentRootId}`);
+          if (entryData && entryData.fields) {
+            for (const fieldKey in entryData.fields) { for (const localeKey in entryData.fields[fieldKey]) {
+              const val = entryData.fields[fieldKey][localeKey];
+              const processLink = (link) => {
+                if (typeof link === 'object' && link && link.sys && link.sys.type === 'Link') {
+                  const linkedId = link.sys.id;
+                  if (typeof linkedId === 'string' && linkedId.trim() !== '' && !processedL1LinkedIds.has(linkedId)) {
+                    processedL1LinkedIds.add(linkedId);
+                    allL1LinkedItemsForSel.push({ id: linkedId, type: link.sys.linkType });
+                  }
+                }
+              };
+              if (Array.isArray(val)) { val.forEach(processLink); } else { processLink(val); }
+            }}
+          }
+        }
+        const detailedL1LinkedItems = await fetchLinkedItemDetails(spaceId, allL1LinkedItemsForSel, 'L1');
+        currentEntryStructure = { success: true, fields: fieldsForSel, linkedItems: detailedL1LinkedItems };
+        populateModalCheckboxes(currentEntryStructure.fields, currentEntryStructure.linkedItems);
+      } else {
+        modalError.textContent = `Fehler beim Laden der Eintragsstruktur.`; modalError.classList.remove('d-none');
+      }
+      showLoader(modalLoader, false);
+    });
+
+    saveSelectionBtn.addEventListener('click', () => {
+      userSelections.rootFields = Array.from(document.querySelectorAll('.root-field-checkbox:checked')).map(cb => cb.value);
+      userSelections.linkedItems = Array.from(document.querySelectorAll('.linked-item-checkbox:checked')).map(cb => cb.value);
+      const newLinkedItemChildrenSelections = {};
+      linkedItemsCheckboxes.querySelectorAll('.linked-item-top-level-container').forEach(l1Container => {
+        const l1Id = l1Container.dataset.l1Id;
+        const l2CheckboxesDiv = l1Container.querySelector('.l2-checkboxes-container');
+        if (l2CheckboxesDiv && l2CheckboxesDiv.dataset.childrenLoaded === 'true') {
+          newLinkedItemChildrenSelections[l1Id] = Array.from(l2CheckboxesDiv.querySelectorAll('.l2-item-checkbox:checked')).map(cb => cb.value);
+        }
+      });
+      userSelections.linkedItemChildrenSelections = newLinkedItemChildrenSelections;
+      appendToLog(`Manuelle Auswahl gespeichert.`, 'info');
+      manualSelectionModal.hide();
+    });
+
+    function renderSearchResultsDOM(results) {
+      const currentEntryIdsInTextarea = getEntryIds();
+      const ul = actualResultsList;
+
+      if (results.length === 0 && ul.children.length === 0 && !isSearchOpInProgress ) {
+        ul.innerHTML = '<li class="list-group-item text-muted">Keine Einträge gefunden.</li>';
+        return;
+      }
+      if (results.length === 0 && currentSearchPage === 1 && !isSearchOpInProgress) {
+         ul.innerHTML = '<li class="list-group-item text-muted">Keine Einträge für Ihre Suchanfrage gefunden.</li>';
+         return;
+      }
+
+      results.forEach(entry => {
+        const li = document.createElement('li');
+        const isAdded = currentEntryIdsInTextarea.includes(entry.sys.id);
+        li.className = `list-group-item list-group-item-action d-flex justify-content-between align-items-center search-result-item`;
+
+        const entryInfoDiv = document.createElement('div');
+        const nameSmall = document.createElement('small');
+        nameSmall.className = 'fw-bold';
+
+        let entryName = entry.sys.id;
+        if (entry.fields) {
+          if (entry.fields.documentName && entry.fields.documentName['de-DE']) entryName = entry.fields.documentName['de-DE'];
+          else if (entry.fields.name && entry.fields.name['de-DE']) entryName = entry.fields.name['de-DE'];
+          else if (entry.fields.title && entry.fields.title['de-DE']) entryName = entry.fields.title['de-DE'];
+          else {
+            for (const fieldKey in entry.fields) {
+              if (entry.fields[fieldKey] && typeof entry.fields[fieldKey]['de-DE'] === 'string' && entry.fields[fieldKey]['de-DE'].trim() !== '') {
+                entryName = entry.fields[fieldKey]['de-DE'] + "";
+                break;
+              }
+            }
+          }
+        }
+        nameSmall.textContent = entryName.length > 70 ? entryName.substring(0, 70) + "..." : entryName || 'Unbenannter Eintrag';
+
+        const idTypeSmall = document.createElement('small');
+        idTypeSmall.className = 'text-muted d-block';
+        const contentTypeId = entry.sys.contentType ? entry.sys.contentType.sys.id : 'N/A';
+        const displayContentTypeName = getContentTypeDisplayName(contentTypeId);
+        idTypeSmall.innerHTML = `<small>ID: ${entry.sys.id} <span class="badge text-bg-secondary fw-normal flex-shrink-0">${displayContentTypeName}</small></span>`;
+        entryInfoCache[entry.sys.id] = { name: entryName, type: displayContentTypeName };
+
+        entryInfoDiv.appendChild(nameSmall);
+        entryInfoDiv.appendChild(idTypeSmall);
+
+        const actionButton = document.createElement('button');
+        actionButton.className = 'btn btn-sm add-remove-id-btn';
+        actionButton.dataset.id = entry.sys.id;
+
+        if (isAdded) {
+          actionButton.classList.add('btn-danger');
+          actionButton.innerHTML = 'Entfernen &nbsp; <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>';
+          li.classList.add('added');
+        } else {
+          actionButton.classList.add('btn-outline-success');
+          actionButton.textContent = 'Hinzufügen';
+          li.classList.remove('added');
+        }
+
+        li.appendChild(entryInfoDiv);
+        li.appendChild(actionButton);
+        ul.appendChild(li);
+
+        actionButton.addEventListener('click', function() {
+          const idToToggle = this.dataset.id;
+          let existingIds = getEntryIds();
+          const alreadyAdded = existingIds.includes(idToToggle);
+
+          if (alreadyAdded) {
+            entryIdsInput.value = existingIds.filter(id => id !== idToToggle).join('\n');
+            appendToLog(`Entry ID ${idToToggle} aus der Liste entfernt.`, 'info');
+          } else {
+            entryIdsInput.value = entryIdsInput.value.trim() === '' ? idToToggle : entryIdsInput.value.trim() + '\n' + idToToggle;
+            appendToLog(`Entry ID ${idToToggle} zur Liste hinzugefügt.`, 'info');
+          }
+          uiProcessEntryIdsInput();
+          updateSearchResultsAddButtonStates();
+        });
+      });
+    }
+
+    function updatePaginationControls() {
+      if (totalSearchResults === 0 && currentSearchPage === 1) {
+        paginationControlsDiv.classList.add('d-none');
+        return;
+      }
+      paginationControlsDiv.classList.remove('d-none');
+
+      const totalPages = Math.ceil(totalSearchResults / RESULTS_PER_PAGE);
+      pageInfoEl.textContent = `Seite ${currentSearchPage} von ${totalPages || 1}`;
+      prevPageBtnEl.disabled = currentSearchPage <= 1;
+      nextPageBtnEl.disabled = currentSearchPage >= totalPages || totalPages === 0;
+    }
+
+    function updateSearchResultsAddButtonStates() {
+      const currentEntryIdsInTextarea = getEntryIds();
+      document.querySelectorAll('#actualResultsList .add-remove-id-btn').forEach(button => {
+        const id = button.dataset.id;
+        const li = button.closest('li');
+
+        if (currentEntryIdsInTextarea.includes(id)) {
+          button.innerHTML = 'Entfernen &nbsp; <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>';
+          button.classList.remove('btn-outline-success');
+          button.classList.add('btn-danger');
+          if(li) li.classList.add('added');
+        } else {
+          button.textContent = 'Hinzufügen';
+          button.classList.remove('btn-danger');
+          button.classList.add('btn-outline-success');
+          if(li) li.classList.remove('added');
+        }
+      });
+    }
+
+    async function fetchLinkedItemDetails(spaceId, items, itemType = 'L1') {
+      const detailedItems = [];
+      for (const item of items) {
+        const entityType = item.type === 'Asset' ? 'assets' : 'entries';
+        const url = `https://api.contentful.com/spaces/${spaceId}/environments/master/${entityType}/${item.id}`;
+
+        await sleep(150);
+        const data = await jsApiRequest(url);
+
+        let displayName = item.id;
+        let fullType = item.type;
+
+        if (!data) {
+          appendToLog(`[DETAILS ${itemType}] Konnte Details für ${item.type} ${item.id} nicht laden.`, 'warning');
+          detailedItems.push({ ...item, display: `[Fehler beim Laden von ${item.id}]`, fullType: item.type });
+          continue;
+        }
+
+        if (item.type === 'Asset') {
+          if (data.fields && data.fields.title && data.fields.title['de-DE']) {
+            displayName = data.fields.title['de-DE'];
+          } else if (data.fields && data.fields.title && Object.values(data.fields.title)[0]) {
+            displayName = Object.values(data.fields.title)[0];
+          } else if (data.fields && data.fields.file && data.fields.file['de-DE'] && data.fields.file['de-DE'].fileName) {
+            displayName = data.fields.file['de-DE'].fileName;
+          } else if (data.fields && data.fields.file && Object.values(data.fields.file)[0] && Object.values(data.fields.file)[0].fileName) {
+            displayName = Object.values(data.fields.file)[0].fileName;
+          }
+        } else {
+          if (data.sys && data.sys.contentType) {
+            fullType = getContentTypeDisplayName(data.sys.contentType.sys.id);
+          }
+          if (data.fields) {
+            if (data.fields.documentName && data.fields.documentName['de-DE']) displayName = data.fields.documentName['de-DE'];
+            else if (data.fields.name && data.fields.name['de-DE']) displayName = data.fields.name['de-DE'];
+            else if (data.fields.title && data.fields.title['de-DE']) displayName = data.fields.title['de-DE'];
+            else {
+              for (const key in data.fields) {
+                if (data.fields[key] && data.fields[key]['de-DE'] && typeof data.fields[key]['de-DE'] === 'string') {
+                  displayName = data.fields[key]['de-DE'];
+                  break;
+                }
+              }
+            }
+          }
+        }
+        detailedItems.push({ ...item, display: displayName, fullType: fullType });
+      }
+      return detailedItems;
+    }
+
+    function populateModalCheckboxes(fields, l1LinkedItems) {
+      rootFieldsCheckboxes.innerHTML = '';
+      linkedItemsCheckboxes.innerHTML = '';
+
+      fields.forEach(field => {
+        const div = document.createElement('div');
+        div.className = 'form-check';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'form-check-input root-field-checkbox';
+        input.value = field.id;
+        input.id = `field-${field.id}`;
+        input.checked = userSelections.rootFields.length > 0 ? userSelections.rootFields.includes(field.id) : true;
+        const label = document.createElement('label');
+        label.className = 'form-check-label';
+        label.htmlFor = `field-${field.id}`;
+        label.textContent = `${field.name} (${field.id})`;
+        div.appendChild(input);
+        div.appendChild(label);
+        rootFieldsCheckboxes.appendChild(div);
+      });
+
+      if (l1LinkedItems.length === 0) {
+        linkedItemsCheckboxes.innerHTML = '<p class="text-muted">Keine direkt verlinkten Elemente gefunden.</p>';
+      } else {
+        const l1Style = { containerClass: 'linked-item-top-level-container', checkboxClass: 'linked-item-checkbox', btnClass: 'btn-outline-info', idPrefix: 'linked-' };
+        const l2Style = { containerClass: '', checkboxClass: 'l2-item-checkbox', btnClass: 'btn-outline-secondary', idPrefix: 'l2-' };
+
+        l1LinkedItems.forEach(l1Item => {
+          const l1ContainerDiv = document.createElement('div');
+          l1ContainerDiv.className = 'linked-item-top-level-container mb-3';
+          l1ContainerDiv.dataset.l1Id = l1Item.id;
+          const l1ControlsDiv = document.createElement('div');
+          l1ControlsDiv.className = 'd-flex align-items-center form-check';
+          const l1Input = document.createElement('input');
+          l1Input.type = 'checkbox';
+          l1Input.className = 'form-check-input linked-item-checkbox mt-0';
+          l1Input.value = l1Item.id;
+          l1Input.id = `linked-${l1Item.id}`;
+          l1Input.checked = userSelections.linkedItems.length > 0 ? userSelections.linkedItems.includes(l1Item.id) : true;
+          const l1Label = document.createElement('label');
+          l1Label.className = 'form-check-label flex-grow-1';
+          l1Label.htmlFor = `linked-${l1Item.id}`;
+          let displayName = l1Item.display && l1Item.display.length > 50 ? l1Item.display.substring(0, 50) + '...' : (l1Item.display || l1Item.id);
+          l1Label.innerHTML = `<div class="d-flex flex-column ms-2"><span class="fw-bold">${displayName}</span><div><span class="badge text-bg-secondary me-2">${l1Item.fullType || l1Item.type}</span><small class="text-muted">ID: ${l1Item.id}</small></div></div>`;
+          const loadChildrenBtn = document.createElement('button');
+          loadChildrenBtn.type = 'button';
+          loadChildrenBtn.className = 'btn btn-sm btn-outline-info ms-3';
+          loadChildrenBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-list-nested" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.5 11.5A.5.5 0 0 1 5 11h10a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m-2-4A.5.5 0 0 1 3 7h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m-2-4A.5.5 0 0 1 1 3h10a.5.5 0 0 1 0 1H1a.5.5 0 0 1-.5-.5"/></svg>`;
+          loadChildrenBtn.title = "Weitere Verknüpfungen laden und konfigurieren";
+          l1ControlsDiv.appendChild(l1Input);
+          l1ControlsDiv.appendChild(l1Label);
+          l1ControlsDiv.appendChild(loadChildrenBtn);
+          const l2CheckboxesContainer = document.createElement('div');
+          l2CheckboxesContainer.className = 'l2-checkboxes-container mt-2 ps-4 pt-2 border-start ms-2';
+          l2CheckboxesContainer.style.display = 'none';
+          l2CheckboxesContainer.dataset.childrenLoaded = 'false';
+          l1ContainerDiv.appendChild(l1ControlsDiv);
+          l1ContainerDiv.appendChild(l2CheckboxesContainer);
+          linkedItemsCheckboxes.appendChild(l1ContainerDiv);
+          loadChildrenBtn.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+            if (l2CheckboxesContainer.style.display === 'block') {
+              l2CheckboxesContainer.style.display = 'none';
+              btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-list-nested" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.5 11.5A.5.5 0 0 1 5 11h10a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m-2-4A.5.5 0 0 1 3 7h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m-2-4A.5.5 0 0 1 1 3h10a.5.5 0 0 1 0 1H1a.5.5 0 0 1-.5-.5"/></svg>`;
+              btn.disabled = false;
+              return;
+            }
+
+            if (l2CheckboxesContainer.dataset.childrenLoaded === 'false') {
+              const spaceId = sourceSpaceSelect.value;
+              const l1EntryUrl = `https://api.contentful.com/spaces/${spaceId}/environments/master/entries/${l1Item.id}`;
+              const l1EntryData = await jsApiRequest(l1EntryUrl);
+              let l2ItemsToFetch = [];
+              const processedL2Ids = new Set();
+              if (l1EntryData && l1EntryData.fields) {
+                for (const fieldKey in l1EntryData.fields) { for (const localeKey in l1EntryData.fields[fieldKey]) {
+                  const val = l1EntryData.fields[fieldKey][localeKey];
+                  const processL2Link = (link) => {
+                    if (typeof link === 'object' && link && link.sys && link.sys.type === 'Link') {
+                      const linkedId = link.sys.id;
+                      if (typeof linkedId === 'string' && linkedId.trim() !== '' && !processedL2Ids.has(linkedId)) {
+                        processedL2Ids.add(linkedId);
+                        l2ItemsToFetch.push({ id: linkedId, type: link.sys.linkType });
+                      }
+                    }
+                  };
+                  if (Array.isArray(val)) val.forEach(processL2Link); else processL2Link(val);
+                }}
+              }
+              l2CheckboxesContainer.innerHTML = '';
+              if (l2ItemsToFetch.length > 0) {
+                const detailedL2Items = await fetchLinkedItemDetails(spaceId, l2ItemsToFetch, 'L2');
+                detailedL2Items.forEach(l2Item => {
+                  const div = document.createElement('div');
+                  div.className = 'form-check';
+                  const input = document.createElement('input');
+                  input.type = 'checkbox';
+                  input.className = 'form-check-input l2-item-checkbox';
+                  input.value = l2Item.id;
+                  input.id = `l2-${l1Item.id}-${l2Item.id}`;
+                  const parentL1Selections = userSelections.linkedItemChildrenSelections[l1Item.id];
+                  input.checked = parentL1Selections ? parentL1Selections.includes(l2Item.id) : true;
+                  const label = document.createElement('label');
+                  label.className = 'form-check-label';
+                  label.htmlFor = input.id;
+                  let l2DisplayName = l2Item.display && l2Item.display.length > 40 ? l2Item.display.substring(0, 40) + '...' : (l2Item.display || l2Item.id);
+                  label.innerHTML = `<div class="d-flex flex-column ms-2"><span class="fw-normal">${l2DisplayName}</span><div><span class="badge text-bg-light me-1">${l2Item.fullType || l2Item.type}</span><small class="text-muted">ID: ${l2Item.id}</small></div></div>`;
+                  div.appendChild(input);
+                  div.appendChild(label);
+                  l2CheckboxesContainer.appendChild(div);
+                });
+              } else { l2CheckboxesContainer.innerHTML = '<p class="text-muted small">Keine weiteren Verknüpfungen gefunden.</p>'; }
+              l2CheckboxesContainer.dataset.childrenLoaded = 'true';
+            }
+            l2CheckboxesContainer.style.display = 'block';
+            btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-up" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708z"/></svg>`;
+            btn.disabled = false;
+          });
+        });
+      }
+    }
+  </script>
 </body>
 </html>
