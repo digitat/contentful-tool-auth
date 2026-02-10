@@ -175,6 +175,12 @@
 	  font-size: 0.9rem;
 	  padding: 0.5rem 1rem;
 	}
+
+    .productivity-card textarea { min-height: 180px; font-family: "SF Mono", "Consolas", monospace; }
+    .editor-preview { min-height: 180px; border: 1px dashed var(--border-color); border-radius: 0.5rem; padding: 0.75rem; background: var(--app-bg); }
+    .snippet-pill { cursor: pointer; }
+    .editor-toolbar .btn { --bs-btn-padding-y: 0.25rem; --bs-btn-padding-x: 0.5rem; }
+
   </style>
 </head>
 <body class="py-4">
@@ -407,6 +413,57 @@
                 Vorgang jetzt starten
               </button>
               <div id="copyLoader" class="loader mt-2 d-none"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card productivity-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold">Produktivitäts-Tools (Inbuilt Editor)</h5>
+            <small class="text-muted">lokal im Browser gespeichert</small>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <label for="inlineEditorInput" class="form-label fw-semibold">Editor</label>
+                <div class="editor-toolbar btn-group mb-2" role="group" aria-label="Editor Toolbar">
+                  <button type="button" class="btn btn-outline-secondary" data-wrap="<strong>|</strong>">Fett</button>
+                  <button type="button" class="btn btn-outline-secondary" data-wrap="<em>|</em>">Kursiv</button>
+                  <button type="button" class="btn btn-outline-secondary" data-wrap="<h2>|</h2>">H2</button>
+                  <button type="button" class="btn btn-outline-secondary" data-wrap="<a href=&quot;https://&quot;>|</a>">Link</button>
+                </div>
+                <textarea id="inlineEditorInput" class="form-control" placeholder="Hier Text oder HTML bearbeiten..."></textarea>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                  <button class="btn btn-sm btn-primary" id="editorPreviewBtn" type="button">Vorschau aktualisieren</button>
+                  <button class="btn btn-sm btn-outline-success" id="editorCopyBtn" type="button">In Zwischenablage kopieren</button>
+                  <button class="btn btn-sm btn-outline-warning" id="editorSanitizeBtn" type="button">Unsichere Tags entfernen</button>
+                </div>
+                <div class="small text-muted mt-2" id="editorStats">Wörter: 0 • Zeichen: 0</div>
+              </div>
+
+              <div class="col-lg-6">
+                <label class="form-label fw-semibold">Live-Vorschau</label>
+                <div id="editorPreview" class="editor-preview">Noch keine Vorschau vorhanden.</div>
+                <hr>
+                <div class="mb-2">
+                  <label for="snippetNameInput" class="form-label">Snippet speichern</label>
+                  <div class="input-group">
+                    <input type="text" id="snippetNameInput" class="form-control" placeholder="z. B. Disclaimer DE">
+                    <button class="btn btn-outline-primary" id="saveSnippetBtn" type="button">Speichern</button>
+                  </div>
+                </div>
+                <div id="snippetList" class="d-flex flex-wrap gap-2 mb-2"></div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-outline-dark" id="exportSnippetsBtn" type="button">Snippets exportieren</button>
+                  <label class="btn btn-sm btn-outline-dark mb-0" for="importSnippetsInput">Snippets importieren</label>
+                  <input type="file" id="importSnippetsInput" class="d-none" accept="application/json">
+                  <button class="btn btn-sm btn-outline-danger" id="clearSnippetsBtn" type="button">Alle Snippets löschen</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2155,6 +2212,186 @@
         });
       }
     }
+
+    // --- START: PRODUKTIVITÄTS-TOOLS ---
+    const EDITOR_SNIPPETS_KEY = 'contentfulCopierEditorSnippets';
+
+    function getEditorTools() {
+      return {
+        inlineEditorInput: document.getElementById('inlineEditorInput'),
+        editorPreview: document.getElementById('editorPreview'),
+        editorPreviewBtn: document.getElementById('editorPreviewBtn'),
+        editorCopyBtn: document.getElementById('editorCopyBtn'),
+        editorSanitizeBtn: document.getElementById('editorSanitizeBtn'),
+        editorStats: document.getElementById('editorStats'),
+        snippetNameInput: document.getElementById('snippetNameInput'),
+        saveSnippetBtn: document.getElementById('saveSnippetBtn'),
+        snippetList: document.getElementById('snippetList'),
+        exportSnippetsBtn: document.getElementById('exportSnippetsBtn'),
+        importSnippetsInput: document.getElementById('importSnippetsInput'),
+        clearSnippetsBtn: document.getElementById('clearSnippetsBtn')
+      };
+    }
+
+    function getSavedSnippets() {
+      try {
+        const raw = localStorage.getItem(EDITOR_SNIPPETS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function persistSnippets(snippets) {
+      localStorage.setItem(EDITOR_SNIPPETS_KEY, JSON.stringify(snippets));
+    }
+
+    function updateEditorStats(inputEl, statsEl) {
+      const text = inputEl.value || '';
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      statsEl.textContent = `Wörter: ${words} • Zeichen: ${text.length}`;
+    }
+
+    function updateEditorPreview(inputEl, previewEl) {
+      const value = inputEl.value.trim();
+      previewEl.innerHTML = value || 'Noch keine Vorschau vorhanden.';
+    }
+
+    function sanitizeEditorHtml(inputEl) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(inputEl.value, 'text/html');
+      doc.querySelectorAll('script, style, iframe').forEach(el => el.remove());
+      inputEl.value = doc.body.innerHTML;
+      if (typeof appendToLog === 'function') appendToLog('[EDITOR] Unsichere Tags wurden entfernt.', 'info');
+    }
+
+    function applyWrapTemplate(inputEl, template) {
+      const [before, after] = template.split('|');
+      const start = inputEl.selectionStart;
+      const end = inputEl.selectionEnd;
+      const selected = inputEl.value.substring(start, end) || 'Text';
+      inputEl.setRangeText(`${before}${selected}${after}`, start, end, 'end');
+      inputEl.focus();
+    }
+
+    function renderSnippetList(tools) {
+      const snippets = getSavedSnippets();
+      tools.snippetList.innerHTML = '';
+      if (!snippets.length) {
+        tools.snippetList.innerHTML = '<span class="text-muted small">Noch keine Snippets gespeichert.</span>';
+        return;
+      }
+      snippets.forEach((snippet, idx) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'd-inline-flex align-items-center gap-1';
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'btn btn-sm btn-outline-secondary snippet-pill';
+        loadBtn.textContent = snippet.name;
+        loadBtn.addEventListener('click', () => {
+          tools.inlineEditorInput.value = snippet.content;
+          updateEditorStats(tools.inlineEditorInput, tools.editorStats);
+          updateEditorPreview(tools.inlineEditorInput, tools.editorPreview);
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'btn btn-sm btn-outline-danger';
+        deleteBtn.textContent = '×';
+        deleteBtn.title = `${snippet.name} löschen`;
+        deleteBtn.addEventListener('click', () => {
+          const updated = getSavedSnippets().filter((_, i) => i !== idx);
+          persistSnippets(updated);
+          renderSnippetList(tools);
+        });
+
+        wrapper.appendChild(loadBtn);
+        wrapper.appendChild(deleteBtn);
+        tools.snippetList.appendChild(wrapper);
+      });
+    }
+
+    function initProductivityTools() {
+      const tools = getEditorTools();
+      if (!tools.inlineEditorInput) return;
+
+      updateEditorStats(tools.inlineEditorInput, tools.editorStats);
+      renderSnippetList(tools);
+
+      tools.inlineEditorInput.addEventListener('input', () => updateEditorStats(tools.inlineEditorInput, tools.editorStats));
+      tools.editorPreviewBtn.addEventListener('click', () => updateEditorPreview(tools.inlineEditorInput, tools.editorPreview));
+      tools.editorCopyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(tools.inlineEditorInput.value);
+          if (typeof appendToLog === 'function') appendToLog('[EDITOR] Inhalt in Zwischenablage kopiert.', 'success');
+        } catch {
+          if (typeof appendToLog === 'function') appendToLog('[EDITOR] Kopieren fehlgeschlagen. Browserberechtigung prüfen.', 'warning');
+        }
+      });
+      tools.editorSanitizeBtn.addEventListener('click', () => {
+        sanitizeEditorHtml(tools.inlineEditorInput);
+        updateEditorPreview(tools.inlineEditorInput, tools.editorPreview);
+        updateEditorStats(tools.inlineEditorInput, tools.editorStats);
+      });
+
+      document.querySelectorAll('.editor-toolbar [data-wrap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyWrapTemplate(tools.inlineEditorInput, btn.dataset.wrap);
+          updateEditorStats(tools.inlineEditorInput, tools.editorStats);
+        });
+      });
+
+      tools.saveSnippetBtn.addEventListener('click', () => {
+        const name = tools.snippetNameInput.value.trim();
+        const content = tools.inlineEditorInput.value;
+        if (!name || !content.trim()) return;
+        const snippets = getSavedSnippets();
+        const withoutSameName = snippets.filter(s => s.name !== name);
+        withoutSameName.unshift({ name, content, updatedAt: new Date().toISOString() });
+        persistSnippets(withoutSameName.slice(0, 25));
+        tools.snippetNameInput.value = '';
+        renderSnippetList(tools);
+      });
+
+      tools.exportSnippetsBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(getSavedSnippets(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'contentful-snippets.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      tools.importSnippetsInput.addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const imported = JSON.parse(text);
+          if (!Array.isArray(imported)) throw new Error('Ungültiges Format');
+          const sanitized = imported
+            .filter(item => item && typeof item.name === 'string' && typeof item.content === 'string')
+            .slice(0, 25);
+          persistSnippets(sanitized);
+          renderSnippetList(tools);
+        } catch {
+          if (typeof appendToLog === 'function') appendToLog('[EDITOR] Import fehlgeschlagen (JSON prüfen).', 'error');
+        }
+        event.target.value = '';
+      });
+
+      tools.clearSnippetsBtn.addEventListener('click', () => {
+        persistSnippets([]);
+        renderSnippetList(tools);
+      });
+    }
+
+    initProductivityTools();
+    // --- END: PRODUKTIVITÄTS-TOOLS ---
+
   </script>
 </body>
 </html>
